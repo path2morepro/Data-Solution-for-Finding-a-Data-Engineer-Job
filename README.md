@@ -10,6 +10,10 @@ Fetch → Clean → Label → Summary
 
     AZURE_STORAGE_CONNECTION_STRING=...
 
-The summary of new matching jobs is printed in the terminal.
+The summary of new matching jobs is printed in the terminal, or emailed if `RESEND` and `EMAIL` are in `.env` too.
 
-**Every morning** GitHub Actions runs the same command and posts the summary as an issue (see `.github/workflows/daily.yml`). It needs the connection string as a repository secret called `AZURE_STORAGE_CONNECTION_STRING`.
+**Every morning** GitHub Actions runs the same command and emails the summary with Resend (see `.github/workflows/daily.yml`). It needs three repository secrets:
+
+- `AZURE_STORAGE_CONNECTION_STRING`
+- `RESEND`
+- `EMAIL`

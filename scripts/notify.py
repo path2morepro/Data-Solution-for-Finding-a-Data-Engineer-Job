@@ -1,8 +1,12 @@
+import os
 from datetime import date
 
 import duckdb
+import requests
 
-from settings import DATABASE, SUMMARY
+from settings import DATABASE
+
+EMAIL_API_URL = "https://api.resend.com/emails"
 
 
 def write_summary():
@@ -31,11 +35,30 @@ def write_summary():
     return "\n".join(lines)
 
 
+def send_email(text):
+    response = requests.post(
+        EMAIL_API_URL,
+        headers={"Authorization": f"Bearer {os.environ['RESEND']}"},
+        json={
+            "from": "Job pipeline <onboarding@resend.dev>",
+            "to": os.environ["EMAIL"],
+            "subject": f"New jobs {date.today()}",
+            "text": text,
+        },
+        timeout=30,
+    )
+    if not response.ok:
+        raise RuntimeError(f"Email not sent: {response.text}")
+    print("Email sent")
+
+
 def notify():
-    # Show the summary and save it, so GitHub can turn it into an issue
+    # Sends an email if there is an email key, otherwise just prints
     summary = write_summary()
-    print(summary)
-    SUMMARY.write_text(summary)
+    if "RESEND" in os.environ:
+        send_email(summary)
+    else:
+        print(summary)
 
 
 if __name__ == "__main__":
