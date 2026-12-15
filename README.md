@@ -6,6 +6,10 @@ Fetch → Clean → Label → Summary
 
     uv run scripts/run.py
 
+**Test the Python code**
+
+    uv run pytest
+
 **Set up:** create a private Azure Blob Storage container called `raw`, and put its connection string in a `.env` file:
 
     AZURE_STORAGE_CONNECTION_STRING=...
