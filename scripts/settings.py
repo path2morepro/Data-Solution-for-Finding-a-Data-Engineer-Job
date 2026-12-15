@@ -10,6 +10,7 @@ SEARCH_TEXT = "data engineer"
 PROJECT_FOLDER = Path(__file__).parent.parent
 DBT_FOLDER = PROJECT_FOLDER / "dbt"
 DATABASE = PROJECT_FOLDER / "data" / "jobs.duckdb"
+SUMMARY = PROJECT_FOLDER / "data" / "summary.md"
 DATABASE.parent.mkdir(exist_ok=True)
 
 # Azure storage for the raw files

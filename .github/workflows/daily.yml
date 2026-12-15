@@ -1,0 +1,40 @@
+name: Daily job summary
+
+# When to run
+on:
+  schedule:
+    - cron: "30 5 * * *"  # 05:30 UTC = 6:30 in Sweden in winter, 7:30 in summer
+  workflow_dispatch:  # adds a "Run workflow" button
+
+# What the temporary GitHub key may do
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Europe/Stockholm
+
+    steps:
+      # Prepare the empty machine
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      # Run the same command as on my laptop
+      - name: Run pipeline
+        run: uv run scripts/run.py
+        env:
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
+
+      # Assigning the issue to me makes GitHub email it
+      - name: Send summary
+        run: |
+          gh issue create \
+            --title "New jobs $(date +%F)" \
+            --body-file data/summary.md \
+            --assignee "$GITHUB_REPOSITORY_OWNER"
+        env:
+          GH_TOKEN: ${{ github.token }}

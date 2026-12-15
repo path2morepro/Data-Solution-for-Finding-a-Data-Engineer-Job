@@ -11,3 +11,5 @@ Fetch → Clean → Label → Summary
     AZURE_STORAGE_CONNECTION_STRING=...
 
 The summary of new matching jobs is printed in the terminal.
+
+**Every morning** GitHub Actions runs the same command and posts the summary as an issue (see `.github/workflows/daily.yml`). It needs the connection string as a repository secret called `AZURE_STORAGE_CONNECTION_STRING`.

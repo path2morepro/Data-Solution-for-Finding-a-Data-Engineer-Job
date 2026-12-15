@@ -2,7 +2,7 @@ from datetime import date
 
 import duckdb
 
-from settings import DATABASE
+from settings import DATABASE, SUMMARY
 
 
 def write_summary():
@@ -32,7 +32,10 @@ def write_summary():
 
 
 def notify():
-    print(write_summary())
+    # Show the summary and save it, so GitHub can turn it into an issue
+    summary = write_summary()
+    print(summary)
+    SUMMARY.write_text(summary)
 
 
 if __name__ == "__main__":
