@@ -4,3 +4,7 @@ jobs:
     local:
       type: duckdb
       path: ../data/jobs.duckdb
+      extensions: [azure]
+      secrets:
+        - type: azure
+          connection_string: "{{ env_var('AZURE_STORAGE_CONNECTION_STRING') }}"

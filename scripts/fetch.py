@@ -1,8 +1,9 @@
 from datetime import date, timedelta
 
 import requests
+from azure.storage.blob import BlobClient
 
-from settings import RAW_FOLDER, SEARCH_TEXT
+from settings import AZURE_KEY, RAW_CONTAINER, SEARCH_TEXT
 
 API_URL = "https://jobsearch.api.jobtechdev.se/search"
 MAX_ADS = 100
@@ -27,10 +28,10 @@ def fetch():
     if total > MAX_ADS:
         raise RuntimeError(f"{total} ads found, but only {MAX_ADS} can be fetched")
 
-    # Save the answer unchanged
-    RAW_FOLDER.mkdir(parents=True, exist_ok=True)
-    file = RAW_FOLDER / f"{date.today()}.json"  # one file per day, so a rerun replaces it
-    file.write_bytes(response.content)
+    # Save the answer unchanged in Azure
+    file_name = f"{date.today()}.json"
+    file = BlobClient.from_connection_string(AZURE_KEY, RAW_CONTAINER, file_name)
+    file.upload_blob(response.content, overwrite=True)  # one file per day, so a rerun replaces it
     print(f"Fetched {total} ads")
 
 

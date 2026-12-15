@@ -10,7 +10,7 @@ with ads as (
         cast(parse_filename(filename, true) as date) as file_date
         -- Trace: cast is used to transform the data type
         -- Trace: the filename is the name of json file, convert it as date and name this field as file_date
-    from read_json('../data/raw/*.json', columns = {hits: 'JSON[]'}, filename = true)
+    from read_json('azure://raw/*.json', columns = {hits: 'JSON[]'}, filename = true)
 )
 -- Trace: it has become a table but not been stored yet
 
