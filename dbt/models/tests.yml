@@ -1,0 +1,15 @@
+models:
+  - name: ads
+    columns:
+      - name: ad_id
+        data_tests: [unique, not_null]
+      - name: language
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [swedish_required, english_enough]
+      - name: level
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [junior, senior, intern, unclear]

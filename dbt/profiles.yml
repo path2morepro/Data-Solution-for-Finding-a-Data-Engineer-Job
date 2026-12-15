@@ -1,0 +1,6 @@
+jobs:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: ../data/jobs.duckdb

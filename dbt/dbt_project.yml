@@ -1,0 +1,11 @@
+name: jobs
+version: "1.0"
+profile: jobs
+model-paths: ["models"]
+
+models:
+  jobs:
+    +materialized: table
+
+flags:
+  send_anonymous_usage_stats: false

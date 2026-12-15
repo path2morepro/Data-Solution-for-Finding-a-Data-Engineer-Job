@@ -1,0 +1,33 @@
+-- Trace: I guess this file will be run at first
+-- Trace: why there is a dbt_tmp but meanwhile when other sql call this, it only calls the name without this suffix
+-- Pick the fields we need from the raw files
+
+with ads as (
+    select
+        unnest(hits) as ad,  -- one row per ad instead of one row per file
+        -- Trace: unnest(hits) used to separate the array into a few rows (each element will become one row), ad is the name of the element
+        -- Trace: because here we read from files so there might be a few ads together
+        cast(parse_filename(filename, true) as date) as file_date
+        -- Trace: cast is used to transform the data type
+        -- Trace: the filename is the name of json file, convert it as date and name this field as file_date
+    from read_json('../data/raw/*.json', columns = {hits: 'JSON[]'}, filename = true)
+)
+-- Trace: it has become a table but not been stored yet
+
+select
+    ad ->> '$.id' as ad_id,
+    -- Trace: I think ad is a column in ads
+    -- Trace: ->> read from json, return the text, -> return json as well, namely with "" on
+    -- Trace: The return text will be the value of ad_id
+    ad ->> '$.headline' as title,
+    ad ->> '$.employer.name' as company,
+    ad ->> '$.workplace_address.municipality' as city,
+    cast(ad ->> '$.publication_date' as timestamp) as published_at,
+    -- Trace: format transformation
+    cast(ad ->> '$.application_deadline' as timestamp) as deadline,
+    ad ->> '$.webpage_url' as link,
+    ad ->> '$.description.text' as ad_text,
+    ad ->> '$.must_have.languages' as must_have_languages,
+    ad ->> '$.nice_to_have.languages' as nice_to_have_languages,
+    file_date
+from ads
