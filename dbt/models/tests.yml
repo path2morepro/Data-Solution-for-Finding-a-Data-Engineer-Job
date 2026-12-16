@@ -1,15 +1,26 @@
+# Trace: Test if the values of columns in ads are legal
 models:
   - name: ads
     columns:
       - name: ad_id
         data_tests: [unique, not_null]
-      - name: language
+      - name: swedish
         data_tests:
           - accepted_values:
               arguments:
-                values: [swedish_required, english_enough]
+                values: [required, preferred, not_mentioned]
       - name: level
         data_tests:
           - accepted_values:
               arguments:
                 values: [junior, senior, intern, unclear]
+
+  # D6: every match is also in ads
+  - name: matches
+    columns:
+      - name: ad_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('ads')
+                field: ad_id

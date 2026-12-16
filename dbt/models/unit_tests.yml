@@ -1,0 +1,81 @@
+# given = made-up rows, expect = the rows the SQL must return
+# Trace: Test the clean and transform logic
+
+unit_tests:
+
+  # C3: an ad without a title is a bad row, an ad without a city is fine
+  - name: test_bad_rows
+  # Trace: "-" says a new list, which means "name", "model", "given" are items in the same list
+    # Trace: "model" the .sql file we gonna test?
+    model: bad_rows
+    given:
+      - input: ref('raw_ads')
+        rows:
+    # Trace: There are 2 rows and the row without title will return right?
+          - {ad_id: "no title", company: "C", published_at: "2026-12-01", link: "L", city: "Lund"}
+          - {ad_id: "no city", title: "T", company: "C", published_at: "2026-12-01", link: "L"}
+    expect:
+      rows:
+        - {ad_id: "no title"}
+
+  # C4: the same ad in 2 files -> 1 row, with the newest title and the oldest date
+  - name: test_clean_ads
+    model: clean_ads
+    given:
+      - input: ref('raw_ads')
+        rows:
+          - {ad_id: "1", title: "Old title", file_date: "2026-12-01", company: "C", published_at: "2026-12-01", link: "L"}
+          - {ad_id: "1", title: "New title", file_date: "2026-12-02", company: "C", published_at: "2026-12-01", link: "L"}
+    expect:
+      rows:
+        - {ad_id: "1", title: "New title", first_seen: "2026-12-01"}
+
+  # C5: Swedish rule
+  - name: test_swedish
+    model: ads
+    given:
+      - input: ref('clean_ads')
+        rows:
+          - {ad_id: "must have", must_have_languages: "[Svenska, Engelska]", ad_text: "Data job"}
+          - {ad_id: "nice to have", must_have_languages: "[Engelska]", nice_to_have_languages: "[Svenska]", ad_text: "Data job"}
+          - {ad_id: "only English", must_have_languages: "[Engelska]", nice_to_have_languages: "[]", ad_text: "Data job in Malmö"}
+          - {ad_id: "empty lists, Swedish letters", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Jag måste hälsa till mosen i Linköping!"}
+          - {ad_id: "empty lists, no Swedish letters", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Huss huss huss"}
+    expect:
+      rows:
+        - {ad_id: "must have", swedish: "required"}
+        - {ad_id: "nice to have", swedish: "preferred"}
+        - {ad_id: "only English", swedish: "not_mentioned"}
+        - {ad_id: "empty lists, Swedish letters", swedish: "preferred"}
+        - {ad_id: "empty lists, no Swedish letters", swedish: "not_mentioned"}
+
+  # C6: level rule
+  - name: test_level
+    model: ads
+    given:
+      - input: ref('clean_ads')
+        rows:
+          - {ad_id: "1", title: "Senior Data Engineer"}
+          - {ad_id: "2", title: "Junior Data Engineer"}
+          - {ad_id: "3", title: "Data Engineer Intern"}
+          - {ad_id: "4", title: "Data Engineer"}
+    expect:
+      rows:
+        - {ad_id: "1", level: "senior"}
+        - {ad_id: "2", level: "junior"}
+        - {ad_id: "3", level: "intern"}
+        - {ad_id: "4", level: "unclear"}
+
+  # C7: only jobs that fit me stay
+  - name: test_matches
+    model: matches
+    given:
+      - input: ref('ads')
+        rows:
+          - {ad_id: "fits", title: "Data Engineer", swedish: "preferred", level: "junior"}
+          - {ad_id: "senior", title: "Data Engineer", swedish: "preferred", level: "senior"}
+          - {ad_id: "needs Swedish", title: "Data Engineer", swedish: "required", level: "junior"}
+          - {ad_id: "other job", title: "Database Administrator", swedish: "preferred", level: "junior"}
+    expect:
+      rows:
+        - {ad_id: "fits"}

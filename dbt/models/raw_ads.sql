@@ -1,6 +1,9 @@
--- Trace: I guess this file will be run at first
--- Trace: why there is a dbt_tmp but meanwhile when other sql call this, it only calls the name without this suffix
 -- Pick the fields we need from the raw files
+-- Ends up with raw_ads
+-- Because masterialized is configured in dbt_project.yml to preserve the query result
+-- This configuration is available globally
+
+-- All the testable code is commented starting with "Question:"
 
 with ads as (
     select
@@ -16,12 +19,15 @@ with ads as (
 
 select
     ad ->> '$.id' as ad_id,
-    -- Trace: I think ad is a column in ads
+    -- Question: I think it's unique globally, so same job could have a ids, but at this moment no need to test it
+    -- Trace: ad is a column in ads
     -- Trace: ->> read from json, return the text, -> return json as well, namely with "" on
     -- Trace: The return text will be the value of ad_id
     ad ->> '$.headline' as title,
+    -- Question: This API is clean data source, but in the future title must be defined by the skills
     ad ->> '$.employer.name' as company,
     ad ->> '$.workplace_address.municipality' as city,
+    -- Question: If we gonna extend it to Europe-wide, probably country should be another field, but not now
     cast(ad ->> '$.publication_date' as timestamp) as published_at,
     -- Trace: format transformation
     cast(ad ->> '$.application_deadline' as timestamp) as deadline,

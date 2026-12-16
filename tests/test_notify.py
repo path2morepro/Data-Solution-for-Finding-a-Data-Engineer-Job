@@ -24,6 +24,7 @@ def make_database(monkeypatch, folder, jobs):
         )
         for job in jobs:
             database.execute("insert into matches values (?, ?, ?, ?, ?, ?, ?, ?)", job)
+            # Trace: from range(2) ? return the first 2 rows from bad_rows
         database.execute("create table bad_rows as select * from range(2)")
     monkeypatch.setattr(notify, "DATABASE", path)  # notify.py now reads the temporary one
 
@@ -62,6 +63,7 @@ def test_missing_city_and_deadline(monkeypatch, tmp_path):
 @pytest.fixture
 def resend(monkeypatch):
     fake = Mock(return_value=Mock(ok=True))
+    # Trace: notify->send_email->requests
     monkeypatch.setattr(notify.requests, "post", fake)
     monkeypatch.setattr(notify, "write_summary", lambda: "my summary")
     return fake
@@ -71,6 +73,7 @@ def resend(monkeypatch):
 def test_sends_email(resend):
     notify.notify()
     email = resend.call_args.kwargs["json"]
+    # Trace: get from conftest.py
     assert email["to"] == "me@example.com"
     assert email["text"] == "my summary"
 

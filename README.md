@@ -6,9 +6,10 @@ Fetch → Clean → Label → Summary
 
     uv run scripts/run.py
 
-**Test the Python code**
+**Test the code**
 
     uv run pytest
+    cd dbt && uv run --env-file ../.env dbt test --select test_type:unit
 
 **Set up:** create a private Azure Blob Storage container called `raw`, and put its connection string in a `.env` file:
 

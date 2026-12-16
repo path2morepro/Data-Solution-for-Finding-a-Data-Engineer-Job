@@ -1,0 +1,5 @@
+-- D1: today's file exists and has ads
+-- Every test in this folder looks for problems: 0 rows = pass
+
+select 'no ads fetched today' as problem
+where not exists (select * from {{ ref('raw_ads') }} where file_date = current_date)
