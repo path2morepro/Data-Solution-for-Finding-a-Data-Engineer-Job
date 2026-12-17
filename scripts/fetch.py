@@ -4,18 +4,19 @@ import requests
 from azure.storage.blob import BlobClient
 
 from settings import AZURE_KEY, RAW_CONTAINER, SEARCH_TEXT, FORMEDLINGEN_URL
+from tracking import days_back
 
 MAX_ADS=100
 
 
 def fetch():
-    # Ask the API for ads published since yesterday
-    yesterday = date.today() - timedelta(days=1)
+    # Ask the API for ads published since the last good fetch, normally yesterday
+    since = date.today() - timedelta(days=days_back(RAW_CONTAINER))
     response = requests.get(
         FORMEDLINGEN_URL,
         params={
             "q": SEARCH_TEXT,
-            "published-after": f"{yesterday}T00:00:00",
+            "published-after": f"{since}T00:00:00",
         },
         timeout=30,
     )

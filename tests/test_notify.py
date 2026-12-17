@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import datetime
 from unittest.mock import Mock
 
 import duckdb
@@ -6,96 +6,96 @@ import pytest
 
 import notify
 
-TODAY = date.today()
-YESTERDAY = TODAY - timedelta(days=1)
+
+def job(title, city="Lund", deadline=datetime(2027, 1, 31), place=1):
+    return {
+        "title": title, "company": "Company", "city": city, "level": "junior",
+        "published_at": datetime(2026, 12, 19), "deadline": deadline, "link": "https://link", "place": place,
+    }
 
 
-# Small temporary database with the given jobs and 2 bad rows per source
-def make_database(monkeypatch, folder, jobs):
-    path = folder / "test.duckdb"
+# C8: read the jobs from a small temporary database, best first, with 2 bad rows per source
+def test_read_tables(monkeypatch, tmp_path):
+    path = tmp_path / "test.duckdb"
     with duckdb.connect(str(path)) as database:
-        database.execute(
-            """
-            create table matches (
-                title text, company text, city text, level text,
-                deadline timestamp, link text, first_seen date, place int
-            )
-            """
-        )
-        for job in jobs:
-            database.execute("insert into matches values (?, ?, ?, ?, ?, ?, ?, ?)", job)
-            # Trace: from range(2) ? return the first 2 rows from bad_rows
+        database.execute("create table matches as select * from (values ('Second', 2), ('First', 1)) as t(title, place)")
         for source in ["jobtech", "arbeitnow", "greenhouse"]:
             database.execute(f"create table {source}_bad_ads as select * from range(2)")
+            # Trace: from range(2) ? return the first 2 rows from bad_rows
     monkeypatch.setattr(notify, "DATABASE", path)  # notify.py now reads the temporary one
+    jobs, bad_rows = notify.read_tables()
+    assert jobs == [{"title": "First", "place": 1}, {"title": "Second", "place": 2}]
+    assert bad_rows == 6
 
 
-def job(title, first_seen=TODAY, city="Lund", deadline=datetime(2027, 1, 31), place=1):
-    return [title, "Company", city, "junior", deadline, "https://link", first_seen, place]
-
-
-# C8: only jobs first seen today are shown
-def test_only_new_jobs(monkeypatch, tmp_path):
-    make_database(monkeypatch, tmp_path, [job("New job"), job("Old job", first_seen=YESTERDAY)])
-    summary = notify.write_summary()
+# C8: one job -> everything I need to apply
+def test_one_job():
+    summary = notify.write_summary([job("New job")], bad_rows=6)
     assert "1 new matching jobs" in summary
     assert "New job" in summary
-    assert "Apply by 31 Jan" in summary
-    assert "Old job" not in summary
+    assert "Published 19 Dec | Apply by 31 Jan" in summary
     assert "Bad rows so far: 6" in summary
 
 
-# C8: the best job comes first
-def test_best_first(monkeypatch, tmp_path):
-    make_database(monkeypatch, tmp_path, [job("Second", place=2), job("First", place=1)])
-    summary = notify.write_summary()
-    assert summary.index("First") < summary.index("Second")
-
-
 # C8: no jobs -> still a summary
-def test_no_jobs(monkeypatch, tmp_path):
-    make_database(monkeypatch, tmp_path, [])
-    assert "No jobs today" in notify.write_summary()
+def test_no_jobs():
+    assert "No jobs today" in notify.write_summary([], bad_rows=0)
 
 
 # C8: no city or deadline -> still readable
-def test_missing_city_and_deadline(monkeypatch, tmp_path):
-    make_database(monkeypatch, tmp_path, [job("New job", city=None, deadline=None)])
-    summary = notify.write_summary()
+def test_missing_city_and_deadline():
+    summary = notify.write_summary([job("New job", city=None, deadline=None)], bad_rows=0)
     assert "no city" in summary
     assert "No deadline" in summary
     assert "None" not in summary
 
 
-# Fake Resend: remembers what it was asked to send
+# C8: the summary says what went wrong
+def test_problems():
+    summary = notify.write_summary([], 0, failed_sources=["JobTech"], warnings=["d3_few_bad_rows"])
+    assert "Could not fetch: JobTech" in summary
+    assert "Test warnings: d3_few_bad_rows" in summary
+
+
+# Fake Resend and fake Azure: remember what they were asked to do
 @pytest.fixture
 def resend(monkeypatch):
     fake = Mock(return_value=Mock(ok=True))
     # Trace: notify->send_email->requests
     monkeypatch.setattr(notify.requests, "post", fake)
-    monkeypatch.setattr(notify, "write_summary", lambda: "my summary")
+    monkeypatch.setattr(notify, "read_tables", lambda: ([job("New job")], 0))
     return fake
 
 
-# C9: key -> the summary is sent to me
-def test_sends_email(resend):
+@pytest.fixture
+def save_sent(monkeypatch):
+    fake = Mock()
+    monkeypatch.setattr(notify, "save_sent", fake)
+    return fake
+
+
+# C9: key -> the summary is sent to me, and the jobs are saved as sent
+def test_sends_email(resend, save_sent):
     notify.notify()
     email = resend.call_args.kwargs["json"]
     # Trace: get from conftest.py
     assert email["to"] == "me@example.com"
-    assert email["text"] == "my summary"
+    assert "New job" in email["text"]
+    save_sent.assert_called_once_with([job("New job")])
 
 
-# C9: Resend error -> stops
-def test_email_error(resend):
+# C9: Resend error -> stops, and the jobs are not saved as sent
+def test_email_error(resend, save_sent):
     resend.return_value = Mock(ok=False, text="invalid key")
     with pytest.raises(RuntimeError, match="invalid key"):
         notify.notify()
+    assert not save_sent.called
 
 
-# C9: no key -> prints, sends nothing
-def test_no_key(resend, monkeypatch, capsys):
+# C9: no key -> prints, sends and saves nothing
+def test_no_key(resend, save_sent, monkeypatch, capsys):
     monkeypatch.delenv("RESEND")
     notify.notify()
-    assert "my summary" in capsys.readouterr().out
+    assert "New job" in capsys.readouterr().out
     assert not resend.called
+    assert not save_sent.called

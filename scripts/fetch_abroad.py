@@ -4,11 +4,16 @@ from datetime import date, datetime, timedelta
 import requests
 from azure.storage.blob import BlobClient
 from settings import AZURE_KEY, RAW_CONTAINER, SEARCH_TEXT, ARBEITNOW_URL, GREENHOUSE_URL, COMPANIES
+from tracking import days_back
 
 # These APIs can't search, so do it here: same words and same days as JobTech
-def is_wanted(text, published):
-    yesterday = date.today() - timedelta(days=1)
-    return SEARCH_TEXT in text.lower() and published >= yesterday
+def is_wanted(text, published, since):
+    return SEARCH_TEXT in text.lower() and published >= since
+
+
+# The day of the last good fetch, normally yesterday
+def last_fetch(source):
+    return date.today() - timedelta(days=days_back(RAW_CONTAINER, f"{source}/"))
 
 
 # Save in Azure, in one folder per source
@@ -23,7 +28,7 @@ def save(source, ads):
 
 def fetch_arbeitnow():
     # Read page by page, newest first, until a page has only old ads
-    yesterday = date.today() - timedelta(days=1)
+    since = last_fetch("arbeitnow")
     ads = {}  # by id, because the same ad can be on two pages
     page = 1
     # Trace: set a upper limit to api request times manually
@@ -36,10 +41,10 @@ def fetch_arbeitnow():
         dates = [date.fromtimestamp(job["created_at"]) for job in jobs]
 
         for job, published in zip(jobs, dates):
-            if is_wanted(job["title"] + job["description"], published):
+            if is_wanted(job["title"] + job["description"], published, since):
                 ads[job["slug"]] = job
 
-        if not jobs or max(dates) < yesterday:
+        if not jobs or max(dates) < since:
             break
         page += 1
     ads = list(ads.values())
@@ -48,6 +53,7 @@ def fetch_arbeitnow():
 
 def fetch_greenhouse():
     # One request per company
+    since = last_fetch("greenhouse")
     ads = []
     for company in COMPANIES:
         response = requests.get(
@@ -56,7 +62,7 @@ def fetch_greenhouse():
         response.raise_for_status()
         for job in response.json()["jobs"]:
             published = datetime.fromisoformat(job["first_published"]).date()
-            if is_wanted(job["title"] + job["content"], published):
+            if is_wanted(job["title"] + job["content"], published, since):
                 ads.append(job)
     save("greenhouse", ads)
 

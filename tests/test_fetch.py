@@ -1,5 +1,6 @@
 import json
-from datetime import date
+from datetime import date, timedelta
+from unittest.mock import Mock
 
 import pytest
 import requests
@@ -35,6 +36,7 @@ def storage(monkeypatch):
     # Trace: Everytime fetch calls BlobClient afterwards, it actually calls cls(name)
     # Trace: name probably means file_name in fetch() (today's date)
     monkeypatch.setattr(fetch, "BlobClient", FakeBlobClient)  # fetch.py now uses the fake one
+    monkeypatch.setattr(fetch, "days_back", lambda container: 1)  # the last fetch was yesterday
 
     # Trace: this return will be used to assign storage variable
     return files
@@ -60,6 +62,16 @@ def test_run_twice(monkeypatch, storage):
         monkeypatch.setattr(requests, "get", lambda *args, **kwargs: answer)
         fetch.fetch()
     assert storage == {f"{date.today()}.json": answer.content}
+
+
+# C1: the last fetch was 3 days ago -> ask for ads since then
+def test_looks_back(monkeypatch, storage):
+    get = Mock(return_value=api_answer(total=3))
+    monkeypatch.setattr(requests, "get", get)
+    monkeypatch.setattr(fetch, "days_back", lambda container: 3)
+    fetch.fetch()
+    three_days_ago = date.today() - timedelta(days=3)
+    assert get.call_args.kwargs["params"]["published-after"] == f"{three_days_ago}T00:00:00"
 
 
 # C1: API error -> stops, saves nothing

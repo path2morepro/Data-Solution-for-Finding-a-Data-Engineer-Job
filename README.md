@@ -15,28 +15,42 @@ I built it because job searching is repetitive and tricky:
 
 ## How it works
 
-1. **Fetch:** get the ads published since yesterday from three sources, and save them in Azure:
+1. **Fetch:** get the ads published since the last good run, normally yesterday, from three sources, and save them in Azure:
     - [JobTech](https://jobsearch.api.jobtechdev.se), the open API of the Swedish employment agency
     - [Arbeitnow](https://www.arbeitnow.com), jobs in Europe
     - [Greenhouse](https://www.greenhouse.com), the job boards of 10 companies I chose
 2. **Clean and filter:** each source has its own SQL files. Set aside incomplete ads, keep one row per ad, and remove the jobs that don't fit me.
-3. **Choose:** give every new job a place. Swedish jobs come first, then intern and junior jobs, then the freshest.
-4. **Send:** email the result.
+3. **Choose:** take the new jobs I haven't been sent before and keep the best 5. Swedish jobs come first, then intern and junior jobs, then the freshest.
+4. **Send:** email the result, then save the sent jobs in Azure.
 
 ![Diagram of the daily run: fetch, clean and filter, choose, send](docs/pipeline.svg)
 
 | | Sweden | Abroad |
 |---|---|---|
 | **Removed** | Swedish required, senior, employers on my list [not4u](dbt/seeds/not4u.csv) | not in English, mentions German, senior, 3 or more years of experience |
-| **In the email** | the best 10 | only fills up to 5, when Sweden has fewer |
+| **In the email** | the best 5 | only fills up to 5, when Sweden has fewer |
 
 **Why fetch everything every day?** My first idea was to ask the sources abroad only when Sweden has too few jobs. But fetching them takes a few seconds, so it's simpler to always fetch everything and let one SQL file choose. I can also change the rules later without losing ads.
+
+## When something fails
+
+GitHub forgets everything after a run, so Azure is the memory. Each good fetch and each sent email leaves a file with the date in its name. The next run looks at the newest file to see how many days it missed.
+
+| What fails | What happens |
+|---|---|
+| One source | Try 3 times, then go on without it. The email says which one failed, and the next run also asks that source for the missed days. |
+| All sources | The run stops and GitHub shows it as failed. |
+| A small test, such as too many bad rows | The email is still sent, with a warning. |
+| An important test, such as a senior job in the email | No email. The ads are already saved, so the next good email includes the missed days. |
+| The email service | The jobs are not saved as sent, so they come again in the next email. |
+
+It looks back at most 3 days, because old jobs are worth less to me than fresh ones.
 
 ## Tools, and why
 
 | Tool | Why |
 |---|---|
-| **Azure Blob Storage** | Keeps the raw files. They are the source of truth, so if I change a rule, I can rebuild everything from the first day. It's also almost free with my student account. |
+| **Azure Blob Storage** | Keeps the raw files and the jobs I was sent. The raw files are the source of truth, so if I change a rule, I can rebuild everything from the first day. It's also almost free with my student account. |
 | **DuckDB** | BigQuery is the more common choice in companies, but my data is still small, so I don't need a cloud warehouse. The database is rebuilt from the raw files in every run. |
 | **dbt** | Runs the SQL files in the right order and tests them. |
 | **GitHub Actions** | Runs the pipeline every day for free. Airflow would give me more control, but it needs a computer that is always on. I plan to try it on my second laptop. |
@@ -51,11 +65,11 @@ Each source has its own small tables, where one row is one ad, and they meet in 
 | **Unit tests** (pytest, dbt) | Is my logic right? Made-up input, known answer. | Python: before I push. SQL: also in every run. |
 | **Data tests** (dbt) | Is today's data healthy? | In every run |
 
-If a test fails during a run, the run stops and no email is sent, so I never get a wrong summary.
+If an important test fails, no email is sent, so I never get wrong jobs. Small problems only give a warning in the email.
 
 ## Run it yourself
 
-You need [uv](https://docs.astral.sh/uv/) and an Azure storage account with a private container called `raw`. Put the connection string in a file called `.env`:
+You need [uv](https://docs.astral.sh/uv/) and an Azure storage account with two private containers called `raw` and `tracking`. Put the connection string in a file called `.env`:
 
     AZURE_STORAGE_CONNECTION_STRING=...
 
@@ -76,9 +90,9 @@ The dbt command needs the tables, so run the pipeline once first.
 
 ## Next
 
-**Catch up after a missed day.** GitHub sometimes skips a scheduled run, and each run only asks for ads since yesterday, so a missed run can lose ads. The next version will fetch everything since the last successful run.
+**Run on time.** GitHub can start a scheduled run hours late, and then the jobs are less fresh. A small timer outside GitHub could start the run every morning.
 
-I score each idea by value (how much it helps) and effort (how much I need to learn), and start with high value and low effort. This one has the highest value and the lowest effort.
+I score each idea by value (how much it helps) and effort (how much I need to learn), and start with high value and low effort.
 
 **Later: LinkedIn job alerts.** LinkedIn can email me new jobs with my own filters. The idea is to read those emails and add the jobs here, without collecting anything from LinkedIn itself.
 

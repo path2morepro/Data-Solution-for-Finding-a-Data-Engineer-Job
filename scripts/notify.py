@@ -5,35 +5,43 @@ import duckdb
 import requests
 
 from settings import DATABASE
+from tracking import save_sent
 
 EMAIL_API_URL = "https://api.resend.com/emails"
 
 
-def write_summary():
-    # Get today's new matches
+# Get the jobs to send, best first, and the number of bad rows
+def read_tables():
     with duckdb.connect(str(DATABASE), read_only=True) as database:
-        jobs = database.execute(
-            """
-            select title, company, city, level, deadline, link
-            from matches
-            where first_seen = ?
-            order by place
-            """,
-            [date.today()],
-        ).fetchall()
+        result = database.execute("select * from matches order by place")
+        columns = [column[0] for column in result.description]
+        jobs = [dict(zip(columns, row)) for row in result.fetchall()]
         bad_rows = sum(
             database.execute(f"select count(*) from {source}_bad_ads").fetchone()[0]
             for source in ["jobtech", "arbeitnow", "greenhouse"]
         )
+    return jobs, bad_rows
 
+
+def write_summary(jobs, bad_rows, failed_sources=(), warnings=()):
     # Write one short block per job
     lines = [f"{len(jobs)} new matching jobs" if jobs else "No jobs today", ""]
-    for title, company, city, level, deadline, link in jobs:
-        lines.append(title)
-        lines.append(f"{company}, {city or 'no city'} | level: {level}")
-        lines.append(f"Apply by {deadline:%d %b}" if deadline else "No deadline")
-        lines.append(link)
+    for job in jobs:
+        deadline = job["deadline"]
+        lines.append(job["title"])
+        lines.append(f"{job['company']}, {job['city'] or 'no city'} | level: {job['level']}")
+        lines.append(
+            f"Published {job['published_at']:%d %b} | "
+            + (f"Apply by {deadline:%d %b}" if deadline else "No deadline")
+        )
+        lines.append(job["link"])
         lines.append("")
+
+    # Then everything that went wrong
+    if failed_sources:
+        lines.append(f"Could not fetch: {', '.join(failed_sources)}")
+    if warnings:
+        lines.append(f"Test warnings: {', '.join(warnings)}")
     lines.append(f"Bad rows so far: {bad_rows}")
     return "\n".join(lines)
 
@@ -55,11 +63,13 @@ def send_email(text):
     print("Email sent")
 
 
-def notify():
+def notify(failed_sources=(), warnings=()):
     # Sends an email if there is an email key, otherwise just prints
-    summary = write_summary()
+    jobs, bad_rows = read_tables()
+    summary = write_summary(jobs, bad_rows, failed_sources, warnings)
     if "RESEND" in os.environ:
         send_email(summary)
+        save_sent(jobs)  # only after the email is sent: if it fails, the jobs come again next time
     else:
         print(summary)
 

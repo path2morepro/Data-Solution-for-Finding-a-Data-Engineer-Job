@@ -25,3 +25,11 @@ models:
           - accepted_values:
               arguments:
                 values: [junior, intern, unclear]
+
+  # D7: I never got the same job twice. Only a warning, because it has already happened.
+  - name: sent_jobs
+    columns:
+      - name: ad_id
+        data_tests:
+          - unique:
+              config: {severity: warn}

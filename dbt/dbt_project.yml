@@ -7,5 +7,9 @@ models:
   jobs:
     +materialized: table
 
+# Days since the last email. run.py gives the real number, this one is for running dbt by hand.
+vars:
+  days_back: 3
+
 flags:
   send_anonymous_usage_stats: false

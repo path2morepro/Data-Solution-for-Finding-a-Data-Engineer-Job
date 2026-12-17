@@ -16,7 +16,11 @@ DATABASE.parent.mkdir(exist_ok=True)
 # Azure storage for the raw files
 load_dotenv(PROJECT_FOLDER / ".env")  # on GitHub there is no .env, the key comes from GitHub Secrets
 AZURE_KEY = os.environ["AZURE_STORAGE_CONNECTION_STRING"]
-RAW_CONTAINER = "raw"
+RAW_CONTAINER = "raw"            # ads from the websites
+TRACKING_CONTAINER = "tracking"  # jobs I was sent
+
+# After a failure, look back at most this many days
+MAX_DAYS_BACK = 3
 
 # APIs
 FORMEDLINGEN_URL = "https://jobsearch.api.jobtechdev.se/search"

@@ -1,4 +1,4 @@
--- Jobs that fit me
+-- The jobs to send in the next email
 -- Trace: It's the last step of transformation
 -- Trace: My plan is, based on their requirements weigh them in a new schema
 -- Trace: Return the first 10 jobs
@@ -26,23 +26,34 @@ with all_jobs as (
     select 'abroad' as area, * from {{ ref('greenhouse_matches') }}
 ),
 
--- Give each job a place among the new jobs of that day
+-- Only jobs found since the last email, still open, and not sent before
+to_send as (
+    select *
+    from all_jobs
+    where first_seen > {{ today() }} - {{ var('days_back') }}  -- normally 1 = only today
+        and (deadline is null or deadline >= {{ today() }})
+        and not exists (
+            select 1
+            from {{ ref('sent_jobs') }} as sent
+            where sent.ad_id = all_jobs.ad_id
+        )
+),
+
+-- Put all days together and give each job a place
 ranked as (
     select
         *,
         row_number() over (
-            partition by first_seen
             order by
                 area = 'Sweden' desc,  -- Swedish jobs first
                 case level when 'intern' then 1 when 'junior' then 2 else 3 end,
                 published_at desc      -- then the freshest
         ) as place
-    from all_jobs
+    from to_send
 )
 
 select
-    first_seen, place, area, source, ad_id, title, company, city,
-    level, published_at, deadline, link
+    place, area, source, ad_id, title, company, city,
+    level, published_at, first_seen, deadline, link, ad_text
 from ranked
--- At most 10 Swedish jobs. Jobs abroad only fill up to 5.
-where place <= case when area = 'Sweden' then 10 else 5 end
+where place <= 5  -- so jobs abroad only fill up what Sweden leaves

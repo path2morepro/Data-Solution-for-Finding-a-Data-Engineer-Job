@@ -16,6 +16,7 @@ LAST_WEEK = NOW - timedelta(days=7)
 def storage(monkeypatch):
     files = {}
     monkeypatch.setattr(fetch_abroad, "save", lambda source, ads: files.update({source: ads}))
+    monkeypatch.setattr(fetch_abroad, "days_back", lambda container, folder: 1)  # the last fetch was yesterday
     return files
 
 
@@ -46,3 +47,16 @@ def test_greenhouse(monkeypatch, storage):
     monkeypatch.setattr(fetch_abroad, "COMPANIES", ["a", "b"])
     fetch_abroad.fetch_greenhouse()
     assert len(storage["greenhouse"]) == 2
+
+
+# Arbeitnow was down for 2 days -> also take the ads from those days
+def test_looks_back(monkeypatch, storage):
+    two_days_ago = NOW - timedelta(days=2)
+    ad = {"slug": "missed", "title": "Data Engineer", "description": "", "created_at": two_days_ago.timestamp()}
+    pages = {1: [ad], 2: []}
+    monkeypatch.setattr(
+        requests, "get", lambda url, params, timeout: Mock(json=lambda: {"data": pages[params["page"]]})
+    )
+    monkeypatch.setattr(fetch_abroad, "days_back", lambda container, folder: 3)
+    fetch_abroad.fetch_arbeitnow()
+    assert storage["arbeitnow"] == [ad]
