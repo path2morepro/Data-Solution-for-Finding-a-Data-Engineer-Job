@@ -17,14 +17,17 @@ def write_summary():
             select title, company, city, level, deadline, link
             from matches
             where first_seen = ?
-            order by published_at desc
+            order by place
             """,
             [date.today()],
         ).fetchall()
-        bad_rows = database.execute("select count(*) from bad_rows").fetchone()[0]
+        bad_rows = sum(
+            database.execute(f"select count(*) from {source}_bad_ads").fetchone()[0]
+            for source in ["jobtech", "arbeitnow", "greenhouse"]
+        )
 
     # Write one short block per job
-    lines = [f"{len(jobs)} new matching jobs", ""]
+    lines = [f"{len(jobs)} new matching jobs" if jobs else "No jobs today", ""]
     for title, company, city, level, deadline, link in jobs:
         lines.append(title)
         lines.append(f"{company}, {city or 'no city'} | level: {level}")

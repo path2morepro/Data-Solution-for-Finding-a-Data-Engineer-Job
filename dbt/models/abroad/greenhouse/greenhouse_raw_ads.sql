@@ -1,4 +1,4 @@
--- Give the Greenhouse ads the same columns as the JobTech ads
+-- Pick the fields we need from the raw files
 
 with ads as (
     select
@@ -13,12 +13,9 @@ select
     ad ->> '$.title' as title,
     ad ->> '$.company_name' as company,
     ad ->> '$.location.name' as city,
-    null as country,  -- the API only gives a free text location
     cast(ad ->> '$.first_published' as timestamptz)::timestamp as published_at,
     cast(ad ->> '$.application_deadline' as timestamptz)::timestamp as deadline,
     ad ->> '$.absolute_url' as link,
     {{ remove_html("ad ->> '$.content'") }} as ad_text,
-    null as must_have_languages,
-    null as nice_to_have_languages,
     file_date
 from ads

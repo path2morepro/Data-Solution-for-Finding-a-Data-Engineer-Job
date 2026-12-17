@@ -1,6 +1,6 @@
 # Trace: Test if the values of columns in ads are legal
 models:
-  - name: ads
+  - name: swe_matches
     columns:
       - name: ad_id
         data_tests: [unique, not_null]
@@ -8,19 +8,20 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [required, preferred, not_mentioned]
+                values: [preferred, not_mentioned]
       - name: level
         data_tests:
           - accepted_values:
               arguments:
-                values: [junior, senior, intern, unclear]
+                values: [junior, intern, unclear]
 
-  # D6: every match is also in ads
+  # D6: no job is twice in the email
   - name: matches
     columns:
       - name: ad_id
+        data_tests: [unique, not_null]
+      - name: level  # no senior job from any source
         data_tests:
-          - relationships:
+          - accepted_values:
               arguments:
-                to: ref('ads')
-                field: ad_id
+                values: [junior, intern, unclear]

@@ -10,7 +10,7 @@ TODAY = date.today()
 YESTERDAY = TODAY - timedelta(days=1)
 
 
-# Small temporary database with the given jobs and 2 bad rows
+# Small temporary database with the given jobs and 2 bad rows per source
 def make_database(monkeypatch, folder, jobs):
     path = folder / "test.duckdb"
     with duckdb.connect(str(path)) as database:
@@ -18,19 +18,20 @@ def make_database(monkeypatch, folder, jobs):
             """
             create table matches (
                 title text, company text, city text, level text,
-                deadline timestamp, link text, first_seen date, published_at timestamp
+                deadline timestamp, link text, first_seen date, place int
             )
             """
         )
         for job in jobs:
             database.execute("insert into matches values (?, ?, ?, ?, ?, ?, ?, ?)", job)
             # Trace: from range(2) ? return the first 2 rows from bad_rows
-        database.execute("create table bad_rows as select * from range(2)")
+        for source in ["jobtech", "arbeitnow", "greenhouse"]:
+            database.execute(f"create table {source}_bad_ads as select * from range(2)")
     monkeypatch.setattr(notify, "DATABASE", path)  # notify.py now reads the temporary one
 
 
-def job(title, first_seen=TODAY, city="Lund", deadline=datetime(2027, 1, 31)):
-    return [title, "Company", city, "junior", deadline, "https://link", first_seen, datetime.now()]
+def job(title, first_seen=TODAY, city="Lund", deadline=datetime(2027, 1, 31), place=1):
+    return [title, "Company", city, "junior", deadline, "https://link", first_seen, place]
 
 
 # C8: only jobs first seen today are shown
@@ -41,13 +42,20 @@ def test_only_new_jobs(monkeypatch, tmp_path):
     assert "New job" in summary
     assert "Apply by 31 Jan" in summary
     assert "Old job" not in summary
-    assert "Bad rows so far: 2" in summary
+    assert "Bad rows so far: 6" in summary
+
+
+# C8: the best job comes first
+def test_best_first(monkeypatch, tmp_path):
+    make_database(monkeypatch, tmp_path, [job("Second", place=2), job("First", place=1)])
+    summary = notify.write_summary()
+    assert summary.index("First") < summary.index("Second")
 
 
 # C8: no jobs -> still a summary
 def test_no_jobs(monkeypatch, tmp_path):
     make_database(monkeypatch, tmp_path, [])
-    assert "0 new matching jobs" in notify.write_summary()
+    assert "No jobs today" in notify.write_summary()
 
 
 # C8: no city or deadline -> still readable

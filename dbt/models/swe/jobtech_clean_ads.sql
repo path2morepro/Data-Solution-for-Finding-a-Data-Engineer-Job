@@ -1,4 +1,5 @@
 -- Keep one row per ad
+-- Trace: This one should perform general clean, not customerized filtering
 -- End up with a clean job ads table
 
 select
@@ -7,7 +8,7 @@ select
     -- Trace: "over" means window function
     -- Trace: "parition by" just like "group by" but it keeps all the rows ("group by" aggregates)
     -- Trace: This line collect all the rows with same ad_id and add a new column "first_seen" for the group by the earlist date. 
-from {{ ref('raw_ads') }}
+from {{ ref('jobtech_raw_ads') }}
 -- Trace: the dependencies are defined in this "ref()" way.
 where ad_id is not null
     and title is not null

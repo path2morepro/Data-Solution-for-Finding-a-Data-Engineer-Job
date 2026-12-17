@@ -7,9 +7,9 @@ unit_tests:
   - name: test_bad_rows
   # Trace: "-" says a new list, which means "name", "model", "given" are items in the same list
     # Trace: "model" the .sql file we gonna test?
-    model: bad_rows
+    model: jobtech_bad_ads
     given:
-      - input: ref('raw_ads')
+      - input: ref('jobtech_raw_ads')
         rows:
     # Trace: There are 2 rows and the row without title will return right?
           - {ad_id: "no title", company: "C", published_at: "2026-12-01", link: "L", city: "Lund"}
@@ -20,9 +20,9 @@ unit_tests:
 
   # C4: the same ad in 2 files -> 1 row, with the newest title and the oldest date
   - name: test_clean_ads
-    model: clean_ads
+    model: jobtech_clean_ads
     given:
-      - input: ref('raw_ads')
+      - input: ref('jobtech_raw_ads')
         rows:
           - {ad_id: "1", title: "Old title", file_date: "2026-12-01", company: "C", published_at: "2026-12-01", link: "L"}
           - {ad_id: "1", title: "New title", file_date: "2026-12-02", company: "C", published_at: "2026-12-01", link: "L"}
@@ -30,70 +30,103 @@ unit_tests:
       rows:
         - {ad_id: "1", title: "New title", first_seen: "2026-12-01"}
 
-  # C5: Swedish rule
+  # C5: Swedish rule. Jobs that need Swedish are removed.
   - name: test_swedish
-    model: ads
+    model: swe_matches
     given:
-      - input: ref('clean_ads')
+      - input: ref('not4u')
+        rows: []
+      - input: ref('jobtech_clean_ads')
         rows:
-          - {ad_id: "must have", country: "Sweden", must_have_languages: "[Svenska, Engelska]", ad_text: "Data job"}
-          - {ad_id: "nice to have", country: "Sweden", must_have_languages: "[Engelska]", nice_to_have_languages: "[Svenska]", ad_text: "Data job"}
-          - {ad_id: "only English", country: "Sweden", must_have_languages: "[Engelska]", nice_to_have_languages: "[]", ad_text: "Data job in Malmö"}
-          - {ad_id: "empty lists, Swedish letters", country: "Sweden", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Jag måste hälsa till mosen i Linköping!"}
-          - {ad_id: "empty lists, no Swedish letters", country: "Sweden", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Huss huss huss"}
-          - {ad_id: "abroad", ad_text: "Wir hören gern von dir"}
+          - {ad_id: "must have", title: "Data Engineer", must_have_languages: "[Svenska, Engelska]", ad_text: "Data job"}
+          - {ad_id: "nice to have", title: "Data Engineer", must_have_languages: "[Engelska]", nice_to_have_languages: "[Svenska]", ad_text: "Data job"}
+          - {ad_id: "only English", title: "Data Engineer", must_have_languages: "[Engelska]", nice_to_have_languages: "[]", ad_text: "Data job in Malmö"}
+          - {ad_id: "empty lists, Swedish letters", title: "Data Engineer", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Jag måste hälsa till mosen i Linköping!"}
+          - {ad_id: "empty lists, no Swedish letters", title: "Data Engineer", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Huss huss huss"}
     expect:
       rows:
-        - {ad_id: "must have", swedish: "required"}
         - {ad_id: "nice to have", swedish: "preferred"}
         - {ad_id: "only English", swedish: "not_mentioned"}
         - {ad_id: "empty lists, Swedish letters", swedish: "preferred"}
         - {ad_id: "empty lists, no Swedish letters", swedish: "not_mentioned"}
-        - {ad_id: "abroad", swedish: "not_mentioned"}
 
-  # Is the ad written in English?
-  - name: test_in_english
-    model: ads
+  # C6: in Sweden: no senior jobs, no blocked companies, only data jobs
+  - name: test_swe_matches
+    model: swe_matches
     given:
-      - input: ref('clean_ads')
+      - input: ref('not4u')
         rows:
-          - {ad_id: "English", ad_text: "You will build the data platform with us"}
-          - {ad_id: "German", ad_text: "Du baust mit uns die Datenplattform"}
+          - {company: "SAAB Aktiebolag"}
+      - input: ref('jobtech_clean_ads')
+        rows:
+          - {ad_id: "1", title: "Senior Data Engineer", company: "C"}
+          - {ad_id: "2", title: "Junior Data Engineer", company: "C"}
+          - {ad_id: "3", title: "Data Engineer Intern", company: "C"}
+          - {ad_id: "4", title: "Data Engineer", company: "C"}
+          - {ad_id: "blocked", title: "Data Engineer", company: "SAAB AKTIEBOLAG"}
+          - {ad_id: "other job", title: "Database Administrator", company: "C"}
     expect:
       rows:
-        - {ad_id: "English", in_english: true}
-        - {ad_id: "German", in_english: false}
-
-  # C6: level rule
-  - name: test_level
-    model: ads
-    given:
-      - input: ref('clean_ads')
-        rows:
-          - {ad_id: "1", title: "Senior Data Engineer"}
-          - {ad_id: "2", title: "Junior Data Engineer"}
-          - {ad_id: "3", title: "Data Engineer Intern"}
-          - {ad_id: "4", title: "Data Engineer"}
-    expect:
-      rows:
-        - {ad_id: "1", level: "senior"}
         - {ad_id: "2", level: "junior"}
         - {ad_id: "3", level: "intern"}
         - {ad_id: "4", level: "unclear"}
 
-  # C7: only jobs that fit me stay
+  # C6: abroad: written in English, no German needed, no high level, less than 3 years
+  - name: test_abroad_matches
+    model: arbeitnow_matches
+    given:
+      - input: ref('arbeitnow_clean_ads')
+        rows:
+          - {ad_id: "fits", title: "Data Engineer", ad_text: "You will build the data platform with us"}
+          - {ad_id: "junior", title: "Junior Data Engineer", ad_text: "You will build the data platform with us"}
+          - {ad_id: "1-3 years", title: "Data Engineer", ad_text: "You have 1-3 years of experience with the cloud"}
+          - {ad_id: "old company", title: "Data Engineer", ad_text: "Join the team and build on 18 years of research"}
+          - {ad_id: "in German", title: "Data Engineer", ad_text: "Du baust mit uns die Datenplattform"}
+          - {ad_id: "needs German", title: "Data Engineer", ad_text: "You speak German and English with the team"}
+          - {ad_id: "high level", title: "Staff Data Engineer", ad_text: "You will build the data platform with us"}
+          - {ad_id: "3+ years", title: "Data Engineer", ad_text: "You have 3+ years with the cloud"}
+          - {ad_id: "5 years", title: "Data Engineer", ad_text: "You have at least 5 years of work experience with the cloud"}
+          - {ad_id: "other job", title: "Backend Engineer", ad_text: "You will build the data platform with us"}
+    expect:
+      rows:
+        - {ad_id: "fits", level: "unclear"}
+        - {ad_id: "junior", level: "junior"}
+        - {ad_id: "1-3 years", level: "unclear"}
+        - {ad_id: "old company", level: "unclear"}
+
+  # C7: Swedish jobs first, and jobs abroad only fill up to 5 per day
   - name: test_matches
     model: matches
     given:
-      - input: ref('ads')
+      - input: ref('swe_matches')
         rows:
-          - {ad_id: "fits", country: "Sweden", title: "Data Engineer", swedish: "preferred", level: "junior"}
-          - {ad_id: "senior", country: "Sweden", title: "Data Engineer", swedish: "preferred", level: "senior"}
-          - {ad_id: "needs Swedish", country: "Sweden", title: "Data Engineer", swedish: "required", level: "junior"}
-          - {ad_id: "other job", country: "Sweden", title: "Database Administrator", swedish: "preferred", level: "junior"}
-          - {ad_id: "abroad, English", title: "Data Engineer", swedish: "not_mentioned", level: "junior", in_english: true}
-          - {ad_id: "abroad, not English", title: "Data Engineer", swedish: "not_mentioned", level: "junior", in_english: false}
+          - {ad_id: "swe", first_seen: "2026-12-01", level: "unclear"}
+          - {ad_id: "swe junior", first_seen: "2026-12-01", level: "junior"}
+          - {ad_id: "a", first_seen: "2026-12-02", level: "intern"}
+          - {ad_id: "b", first_seen: "2026-12-02", level: "junior"}
+          - {ad_id: "c", first_seen: "2026-12-02", level: "unclear", published_at: "2026-12-02 05:00"}
+          - {ad_id: "d", first_seen: "2026-12-02", level: "unclear", published_at: "2026-12-02 04:00"}
+          - {ad_id: "e", first_seen: "2026-12-02", level: "unclear", published_at: "2026-12-02 03:00"}
+          - {ad_id: "f", first_seen: "2026-12-02", level: "unclear", published_at: "2026-12-02 02:00"}
+      - input: ref('arbeitnow_matches')
+        rows:
+          - {ad_id: "abroad, old", first_seen: "2026-12-01", level: "unclear", published_at: "2026-11-30"}
+          - {ad_id: "abroad, fresh", first_seen: "2026-12-01", level: "unclear", published_at: "2026-12-01"}
+          - {ad_id: "abroad, too many", first_seen: "2026-12-02", level: "junior"}
+      - input: ref('greenhouse_matches')
+        rows:
+          - {ad_id: "abroad, junior", first_seen: "2026-12-01", level: "junior", published_at: "2026-11-30"}
+          - {ad_id: "abroad, oldest", first_seen: "2026-12-01", level: "unclear", published_at: "2026-11-29"}
     expect:
       rows:
-        - {ad_id: "fits"}
-        - {ad_id: "abroad, English"}
+        - {ad_id: "swe junior", place: 1}
+        - {ad_id: "swe", place: 2}
+        - {ad_id: "abroad, junior", place: 3}
+        - {ad_id: "abroad, fresh", place: 4}
+        - {ad_id: "abroad, old", place: 5}
+        - {ad_id: "a", place: 1}
+        - {ad_id: "b", place: 2}
+        - {ad_id: "c", place: 3}
+        - {ad_id: "d", place: 4}
+        - {ad_id: "e", place: 5}
+        - {ad_id: "f", place: 6}

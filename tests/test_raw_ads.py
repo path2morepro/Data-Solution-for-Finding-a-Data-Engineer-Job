@@ -4,7 +4,7 @@ from pathlib import Path
 
 import duckdb
 
-SQL_FILE = Path(__file__).parent.parent / "dbt" / "models" / "jobtech" / "jobtech_ads.sql"
+SQL_FILE = Path(__file__).parent.parent / "dbt" / "models" / "swe" / "jobtech_raw_ads.sql"
 
 
 # C2: a file with 2 ads -> 2 rows, and a missing city is just empty

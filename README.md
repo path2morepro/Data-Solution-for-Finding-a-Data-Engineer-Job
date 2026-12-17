@@ -2,22 +2,35 @@
 
 ## Intro
 
-Every morning this pipeline collects new data engineering job ads in Sweden, removes the ones that don't fit me, and sends me the rest by email.
+Every morning this pipeline collects new data engineering job ads, removes the ones that don't fit me, and sends me the best ones by email.
+
+**The goal is to find jobs that fit me while they are still fresh, so I can apply fast.** So match and speed matter most. Coverage comes after them, because more sources also bring more jobs that don't fit.
 
 I built it because job searching is repetitive and tricky:
 
 - **Speed:** if I find a new job too late, my application is just one more grain of sand in the desert. I want to hear about new jobs while they are still fresh.
-- **Match:** there are many jobs, all mixed together. I want to analyze the skills in the ad text and find the jobs that fit me best (not built yet). I'm also new to the field, so I need to find the junior positions.
-- **Coverage:** I'm open to several countries, and also interested in some PhD positions. But it's tiring to jump between more than 10 websites.
+- **Match:** there are many jobs, all mixed together. I only want to read the few that fit me, best first. I'm also new to the field, so I need to find the junior positions. Next, I want to compare the skills in the ad text with mine (not built yet).
+- **Coverage:** Sweden comes first, but I'm open to several countries, and also interested in some PhD positions. It's tiring to jump between more than 10 websites.
 - **Analysis:** it will be helpful if I can know the trend of job market and track my application status.
 
 ## How it works
 
-1. **Fetch:** get the ads published since yesterday from the open [JobTech API](https://jobsearch.api.jobtechdev.se), and save the answer unchanged in Azure. More sources are on the way, but this is the cleanest one I have found so far.
-2. **Tables:** build the tables with SQL. Set aside incomplete ads, keep one row per ad, label each ad (Swedish needed? which level?), and pick the ones that fit me.
-3. **Notify:** email today's new matches.
+1. **Fetch:** get the ads published since yesterday from three sources, and save them in Azure:
+    - [JobTech](https://jobsearch.api.jobtechdev.se), the open API of the Swedish employment agency
+    - [Arbeitnow](https://www.arbeitnow.com), jobs in Europe
+    - [Greenhouse](https://www.greenhouse.com), the job boards of 10 companies I chose
+2. **Clean and filter:** each source has its own SQL files. Set aside incomplete ads, keep one row per ad, and remove the jobs that don't fit me.
+3. **Choose:** give every new job a place. Swedish jobs come first, then intern and junior jobs, then the freshest.
+4. **Send:** email the result.
 
-![Diagram of the pipeline, with every code unit, data unit and test](docs/pipeline.svg)
+![Diagram of the daily run: fetch, clean and filter, choose, send](docs/pipeline.svg)
+
+| | Sweden | Abroad |
+|---|---|---|
+| **Removed** | Swedish required, senior, employers on my list [not4u](dbt/seeds/not4u.csv) | not in English, mentions German, senior, 3 or more years of experience |
+| **In the email** | the best 10 | only fills up to 5, when Sweden has fewer |
+
+**Why fetch everything every day?** My first idea was to ask the sources abroad only when Sweden has too few jobs. But fetching them takes a few seconds, so it's simpler to always fetch everything and let one SQL file choose. I can also change the rules later without losing ads.
 
 ## Tools, and why
 
@@ -29,7 +42,7 @@ I built it because job searching is repetitive and tricky:
 | **GitHub Actions** | Runs the pipeline every day for free. Airflow would give me more control, but it needs a computer that is always on. I plan to try it on my second laptop. |
 | **Resend** | Sends the email without my email password. It's also free for this use. |
 
-I keep one main table, where one row is one ad. A star schema would not help yet, with one source and one question to answer.
+Each source has its own small tables, where one row is one ad, and they meet in one table at the end. So I can change the rules for one source without breaking the others. A star schema would not help yet, with only one question to answer.
 
 ## Tests
 
@@ -67,8 +80,11 @@ The dbt command needs the tables, so run the pipeline once first.
 
 I score each idea by value (how much it helps) and effort (how much I need to learn), and start with high value and low effort. This one has the highest value and the lowest effort.
 
+**Later: LinkedIn job alerts.** LinkedIn can email me new jobs with my own filters. The idea is to read those emails and add the jobs here, without collecting anything from LinkedIn itself.
+
 ## Known limits
 
-- **Level:** it only comes from the title, so many ads are `unclear`.
+- **Level:** in Sweden it only comes from the title, so many ads are `unclear`.
+- **German:** abroad, I remove every ad that mentions German, even if it says "German is not required".
 - **Swedish:** if the employer left the language fields empty, a job that needs Swedish can still get through.
-- **One data source:** the cleaning logic is simple, because all ads come from one API.
+- **Same job in several cities:** it is shown once per city.
