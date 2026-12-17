@@ -4,6 +4,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 # What to search for
+# Trace: This one should be looser, or kinda softmatch
 SEARCH_TEXT = "data engineer"
 
 # Where things are saved
@@ -16,3 +17,15 @@ DATABASE.parent.mkdir(exist_ok=True)
 load_dotenv(PROJECT_FOLDER / ".env")  # on GitHub there is no .env, the key comes from GitHub Secrets
 AZURE_KEY = os.environ["AZURE_STORAGE_CONNECTION_STRING"]
 RAW_CONTAINER = "raw"
+
+# APIs
+FORMEDLINGEN_URL = "https://jobsearch.api.jobtechdev.se/search"
+ARBEITNOW_URL = "https://www.arbeitnow.com/api/job-board-api"
+GREENHOUSE_URL = "https://boards-api.greenhouse.io/v1/boards/{company}/jobs"
+
+# Greenhouse has no list of all jobs, so I choose the companies
+COMPANIES = [
+    "adyen", "dataiku", "deliveroo", "flowtraders", "gocardless",
+    "hellofresh", "monzo", "n26", "sumup", "traderepublicbank",
+]
+

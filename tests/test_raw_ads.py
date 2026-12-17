@@ -4,7 +4,7 @@ from pathlib import Path
 
 import duckdb
 
-SQL_FILE = Path(__file__).parent.parent / "dbt" / "models" / "raw_ads.sql"
+SQL_FILE = Path(__file__).parent.parent / "dbt" / "models" / "jobtech" / "jobtech_ads.sql"
 
 
 # C2: a file with 2 ads -> 2 rows, and a missing city is just empty
@@ -17,6 +17,6 @@ def test_raw_ads(tmp_path):
 
     # Run the real SQL, but on my file instead of Azure
     sql = SQL_FILE.read_text().replace("azure://raw", str(tmp_path))
-    rows = duckdb.sql(f"select ad_id, title, city from ({sql})").fetchall()
+    rows = duckdb.sql(f"select ad_id, title, city from ({sql}\n)").fetchall()
 
     assert rows == [("1", "Data Engineer", "Lund"), ("2", "ML Engineer", None)]

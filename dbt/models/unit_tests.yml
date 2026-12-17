@@ -36,11 +36,12 @@ unit_tests:
     given:
       - input: ref('clean_ads')
         rows:
-          - {ad_id: "must have", must_have_languages: "[Svenska, Engelska]", ad_text: "Data job"}
-          - {ad_id: "nice to have", must_have_languages: "[Engelska]", nice_to_have_languages: "[Svenska]", ad_text: "Data job"}
-          - {ad_id: "only English", must_have_languages: "[Engelska]", nice_to_have_languages: "[]", ad_text: "Data job in Malmö"}
-          - {ad_id: "empty lists, Swedish letters", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Jag måste hälsa till mosen i Linköping!"}
-          - {ad_id: "empty lists, no Swedish letters", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Huss huss huss"}
+          - {ad_id: "must have", country: "Sweden", must_have_languages: "[Svenska, Engelska]", ad_text: "Data job"}
+          - {ad_id: "nice to have", country: "Sweden", must_have_languages: "[Engelska]", nice_to_have_languages: "[Svenska]", ad_text: "Data job"}
+          - {ad_id: "only English", country: "Sweden", must_have_languages: "[Engelska]", nice_to_have_languages: "[]", ad_text: "Data job in Malmö"}
+          - {ad_id: "empty lists, Swedish letters", country: "Sweden", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Jag måste hälsa till mosen i Linköping!"}
+          - {ad_id: "empty lists, no Swedish letters", country: "Sweden", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Huss huss huss"}
+          - {ad_id: "abroad", ad_text: "Wir hören gern von dir"}
     expect:
       rows:
         - {ad_id: "must have", swedish: "required"}
@@ -48,6 +49,20 @@ unit_tests:
         - {ad_id: "only English", swedish: "not_mentioned"}
         - {ad_id: "empty lists, Swedish letters", swedish: "preferred"}
         - {ad_id: "empty lists, no Swedish letters", swedish: "not_mentioned"}
+        - {ad_id: "abroad", swedish: "not_mentioned"}
+
+  # Is the ad written in English?
+  - name: test_in_english
+    model: ads
+    given:
+      - input: ref('clean_ads')
+        rows:
+          - {ad_id: "English", ad_text: "You will build the data platform with us"}
+          - {ad_id: "German", ad_text: "Du baust mit uns die Datenplattform"}
+    expect:
+      rows:
+        - {ad_id: "English", in_english: true}
+        - {ad_id: "German", in_english: false}
 
   # C6: level rule
   - name: test_level
@@ -72,10 +87,13 @@ unit_tests:
     given:
       - input: ref('ads')
         rows:
-          - {ad_id: "fits", title: "Data Engineer", swedish: "preferred", level: "junior"}
-          - {ad_id: "senior", title: "Data Engineer", swedish: "preferred", level: "senior"}
-          - {ad_id: "needs Swedish", title: "Data Engineer", swedish: "required", level: "junior"}
-          - {ad_id: "other job", title: "Database Administrator", swedish: "preferred", level: "junior"}
+          - {ad_id: "fits", country: "Sweden", title: "Data Engineer", swedish: "preferred", level: "junior"}
+          - {ad_id: "senior", country: "Sweden", title: "Data Engineer", swedish: "preferred", level: "senior"}
+          - {ad_id: "needs Swedish", country: "Sweden", title: "Data Engineer", swedish: "required", level: "junior"}
+          - {ad_id: "other job", country: "Sweden", title: "Database Administrator", swedish: "preferred", level: "junior"}
+          - {ad_id: "abroad, English", title: "Data Engineer", swedish: "not_mentioned", level: "junior", in_english: true}
+          - {ad_id: "abroad, not English", title: "Data Engineer", swedish: "not_mentioned", level: "junior", in_english: false}
     expect:
       rows:
         - {ad_id: "fits"}
+        - {ad_id: "abroad, English"}
