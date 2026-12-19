@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import date, datetime, timedelta
 
 import requests
@@ -47,6 +48,7 @@ def fetch_arbeitnow():
         if not jobs or max(dates) < since:
             break
         page += 1
+        time.sleep(1)  # Arbeitnow answers "429 Too Many Requests" if we ask too fast
     ads = list(ads.values())
     save("arbeitnow", ads)
 

@@ -1,11 +1,12 @@
+import json
 import os
 from datetime import date
 
 import duckdb
 import requests
 
-from settings import DATABASE
-from tracking import save_sent
+from settings import DATABASE, DBT_FOLDER
+from tracking import failed_today, save_sent
 
 EMAIL_API_URL = "https://api.resend.com/emails"
 
@@ -21,6 +22,12 @@ def read_tables():
             for source in ["jobtech", "arbeitnow", "greenhouse"]
         )
     return jobs, bad_rows
+
+
+# Names of the dbt tests that only gave a warning in the last build
+def test_warnings():
+    results = json.loads((DBT_FOLDER / "target" / "run_results.json").read_text())["results"]
+    return [result["unique_id"].split(".")[2] for result in results if result["status"] == "warn"]
 
 
 def write_summary(jobs, bad_rows, failed_sources=(), warnings=()):
@@ -63,10 +70,10 @@ def send_email(text):
     print("Email sent")
 
 
-def notify(failed_sources=(), warnings=()):
+def notify():
     # Sends an email if there is an email key, otherwise just prints
     jobs, bad_rows = read_tables()
-    summary = write_summary(jobs, bad_rows, failed_sources, warnings)
+    summary = write_summary(jobs, bad_rows, failed_today(), test_warnings())
     if "RESEND" in os.environ:
         send_email(summary)
         save_sent(jobs)  # only after the email is sent: if it fails, the jobs come again next time

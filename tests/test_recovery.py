@@ -45,7 +45,7 @@ def test_one_source_fails(monkeypatch):
     broken, fine = Mock(side_effect=ConnectionError), Mock()
     monkeypatch.setattr(run, "SOURCES", {"A": broken, "B": fine})
     monkeypatch.setattr(run.time, "sleep", lambda seconds: None)
-    assert run.fetch_all() == ["A"]
+    run.fetch_all()
     assert broken.call_count == 3
     assert fine.call_count == 1
 
@@ -56,3 +56,22 @@ def test_all_sources_fail(monkeypatch):
     monkeypatch.setattr(run.time, "sleep", lambda seconds: None)
     with pytest.raises(RuntimeError, match="All sources failed"):
         run.fetch_all()
+
+
+# The email says which sources have no file from today
+def test_failed_today(monkeypatch):
+    files = [file(0), file(1, "arbeitnow/"), file(0, "greenhouse/")]
+    container = Mock(list_blob_names=lambda: files)
+    monkeypatch.setattr(tracking.ContainerClient, "from_connection_string", lambda *args: container)
+    assert tracking.failed_today() == ["Arbeitnow"]
+
+
+# Backup run: skip if Airflow already sent today's email
+@pytest.mark.parametrize("files, expected", [
+    (["sent/start.json", file(1, "sent/").replace(".json", "T063000.json")], False),
+    ([file(0, "sent/").replace(".json", "T063000.json")], True),
+])
+def test_sent_today(monkeypatch, files, expected):
+    container = Mock(list_blob_names=lambda: files)
+    monkeypatch.setattr(tracking.ContainerClient, "from_connection_string", lambda *args: container)
+    assert tracking.sent_today() == expected

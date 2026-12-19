@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from unittest.mock import Mock
 
@@ -64,6 +65,8 @@ def resend(monkeypatch):
     # Trace: notify->send_email->requests
     monkeypatch.setattr(notify.requests, "post", fake)
     monkeypatch.setattr(notify, "read_tables", lambda: ([job("New job")], 0))
+    monkeypatch.setattr(notify, "failed_today", lambda: [])
+    monkeypatch.setattr(notify, "test_warnings", lambda: [])
     return fake
 
 
@@ -99,3 +102,15 @@ def test_no_key(resend, save_sent, monkeypatch, capsys):
     assert "New job" in capsys.readouterr().out
     assert not resend.called
     assert not save_sent.called
+
+
+# C8: read the warnings from the last dbt build
+def test_warnings(monkeypatch, tmp_path):
+    (tmp_path / "target").mkdir()
+    results = [
+        {"unique_id": "test.jobs.d3_few_bad_rows", "status": "warn"},
+        {"unique_id": "test.jobs.d1_todays_file_has_ads", "status": "pass"},
+    ]
+    (tmp_path / "target" / "run_results.json").write_text(json.dumps({"results": results}))
+    monkeypatch.setattr(notify, "DBT_FOLDER", tmp_path)
+    assert notify.test_warnings() == ["d3_few_bad_rows"]

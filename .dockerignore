@@ -1,0 +1,8 @@
+# Never copy keys or local files into the image
+.env
+.venv/
+data/
+dbt/target/
+dbt/logs/
+airflow/
+.git/

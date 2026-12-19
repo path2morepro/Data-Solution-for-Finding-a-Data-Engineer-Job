@@ -3,7 +3,7 @@ name: Daily job summary
 # When to run
 on:
   schedule:
-    - cron: "30 5 * * *"  # 05:30 UTC = 6:30 in Sweden in winter, 7:30 in summer
+    - cron: "0 7 * * *"  # backup for Airflow: 8:00 in Sweden in winter, 9:00 in summer
   workflow_dispatch:  # adds a "Run workflow" button
 
 # GitHub may only read my code
@@ -22,9 +22,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
 
-      # Run the same command as on my laptop, with the keys from GitHub Secrets
+      # Scheduled: only if Airflow hasn't sent today's email. Button: always.
       - name: Run pipeline
-        run: uv run scripts/run.py
+        run: uv run scripts/run.py ${{ github.event_name == 'schedule' && 'backup' || '' }}
         env:
           AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
           RESEND: ${{ secrets.RESEND }}

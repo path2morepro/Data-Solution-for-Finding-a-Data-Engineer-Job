@@ -32,14 +32,20 @@ I built it because job searching is repetitive and tricky:
 
 **Why fetch everything every day?** My first idea was to ask the sources abroad only when Sweden has too few jobs. But fetching them takes a few seconds, so it's simpler to always fetch everything and let one SQL file choose. I can also change the rules later without losing ads.
 
+## When it runs
+
+**Airflow** starts the run at 6:30 every morning, on my own server in Docker. The three sources are fetched at the same time, and each one is tried 3 times. The tables are built when all three are done, if at least one worked.
+
+**GitHub Actions** is the backup. It starts at 8:00, and stops right away if Airflow has already sent today's email. GitHub can start hours late, so it's not the main one.
+
 ## When something fails
 
-GitHub forgets everything after a run, so Azure is the memory. Each good fetch and each sent email leaves a file with the date in its name. The next run looks at the newest file to see how many days it missed.
+Neither Airflow nor GitHub keeps the pipeline's history, so Azure is the memory. Each good fetch and each sent email leaves a file with the date in its name. The next run looks at the newest file to see how many days it missed.
 
 | What fails | What happens |
 |---|---|
 | One source | Try 3 times, then go on without it. The email says which one failed, and the next run also asks that source for the missed days. |
-| All sources | The run stops and GitHub shows it as failed. |
+| All sources | The run stops and shows as failed. |
 | A small test, such as too many bad rows | The email is still sent, with a warning. |
 | An important test, such as a senior job in the email | No email. The ads are already saved, so the next good email includes the missed days. |
 | The email service | The jobs are not saved as sent, so they come again in the next email. |
@@ -53,7 +59,9 @@ It looks back at most 3 days, because old jobs are worth less to me than fresh o
 | **Azure Blob Storage** | Keeps the raw files and the jobs I was sent. The raw files are the source of truth, so if I change a rule, I can rebuild everything from the first day. It's also almost free with my student account. |
 | **DuckDB** | BigQuery is the more common choice in companies, but my data is still small, so I don't need a cloud warehouse. The database is rebuilt from the raw files in every run. |
 | **dbt** | Runs the SQL files in the right order and tests them. |
-| **GitHub Actions** | Runs the pipeline every day for free. Airflow would give me more control, but it needs a computer that is always on. I plan to try it on my second laptop. |
+| **Airflow** | Starts the run on time, runs the sources in parallel, retries them, and shows every run on a web page. |
+| **Docker** | Packs Airflow and my code, so they run the same on my laptop and on my server. Rootless, so the containers have no more power than my service account. |
+| **GitHub Actions** | The backup. Free, but it can start hours late. |
 | **Resend** | Sends the email without my email password. It's also free for this use. |
 
 Each source has its own small tables, where one row is one ad, and they meet in one table at the end. So I can change the rules for one source without breaking the others. A star schema would not help yet, with only one question to answer.
@@ -88,9 +96,21 @@ Run the tests:
 
 The dbt command needs the tables, so run the pipeline once first.
 
+### With Airflow
+
+On a Linux server with [rootless Docker](https://docs.docker.com/engine/security/rootless/), clone this repository, put the `.env` file in it, and add two more lines to `.env`: `AIRFLOW_PASSWORD` (your login) and `AIRFLOW_JWT_SECRET` (any long random text). Then:
+
+    docker compose up -d --build
+
+The web page is only open on the server itself. From another computer, open a tunnel and go to http://localhost:8080, user `admin`:
+
+    ssh -L 8080:localhost:8080 my-server
+
+The DAG is in `airflow/dags/job_pipeline.py`. It starts paused: unpause it on the web page. Airflow then also starts the most recent missed run right away.
+
 ## Next
 
-**Run on time.** GitHub can start a scheduled run hours late, and then the jobs are less fresh. A small timer outside GitHub could start the run every morning.
+**Track my applications.** The jobs I was sent are already saved. Next, I add what happened to each one: applied, interview, rejected.
 
 I score each idea by value (how much it helps) and effort (how much I need to learn), and start with high value and low effort.
 

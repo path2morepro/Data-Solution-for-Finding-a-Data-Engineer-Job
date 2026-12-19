@@ -17,6 +17,7 @@ def storage(monkeypatch):
     files = {}
     monkeypatch.setattr(fetch_abroad, "save", lambda source, ads: files.update({source: ads}))
     monkeypatch.setattr(fetch_abroad, "days_back", lambda container, folder: 1)  # the last fetch was yesterday
+    monkeypatch.setattr(fetch_abroad.time, "sleep", lambda seconds: None)  # don't wait in tests
     return files
 
 
