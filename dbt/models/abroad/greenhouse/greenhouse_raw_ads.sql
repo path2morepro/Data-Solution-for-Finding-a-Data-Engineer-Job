@@ -4,7 +4,7 @@ with ads as (
     select
         unnest(hits) as ad,
         cast(parse_filename(filename, true) as date) as file_date
-    from read_json('azure://raw/greenhouse/*.json', columns = {hits: 'JSON[]'}, filename = true)
+    from read_json('{{ raw_path("raw/greenhouse/*.json") }}', columns = {hits: 'JSON[]'}, filename = true)
 )
 
 select

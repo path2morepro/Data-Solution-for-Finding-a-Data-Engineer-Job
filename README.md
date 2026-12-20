@@ -61,7 +61,7 @@ It looks back at most 3 days, because old jobs are worth less to me than fresh o
 | **dbt** | Runs the SQL files in the right order and tests them. |
 | **Airflow** | Starts the run on time, runs the sources in parallel, retries them, and shows every run on a web page. |
 | **Docker** | Packs Airflow and my code, so they run the same on my laptop and on my server. Rootless, so the containers have no more power than my service account. |
-| **GitHub Actions** | The backup. Free, but it can start hours late. |
+| **GitHub Actions** | Runs the tests on every push (CI). Also the backup run: free, but it can start hours late. |
 | **Resend** | Sends the email without my email password. It's also free for this use. |
 
 Each source has its own small tables, where one row is one ad, and they meet in one table at the end. So I can change the rules for one source without breaking the others. A star schema would not help yet, with only one question to answer.
@@ -70,8 +70,10 @@ Each source has its own small tables, where one row is one ad, and they meet in 
 
 | Type | Question | When |
 |---|---|---|
-| **Unit tests** (pytest, dbt) | Is my logic right? Made-up input, known answer. | Python: before I push. SQL: also in every run. |
+| **Unit tests** (pytest, dbt) | Is my logic right? Made-up input, known answer. | On every push, on GitHub, with fake files and no keys. SQL: also in every run. |
 | **Data tests** (dbt) | Is today's data healthy? | In every run |
+
+Only code with green tests goes to my server. For now I update the server by hand: `git pull` there.
 
 If an important test fails, no email is sent, so I never get wrong jobs. Small problems only give a warning in the email.
 

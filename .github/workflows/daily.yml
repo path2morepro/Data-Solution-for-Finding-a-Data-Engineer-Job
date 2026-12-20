@@ -1,3 +1,6 @@
+# Trace: it's for github action schedule my pipeline
+# Trace: at this moment, kinda outdated
+
 name: Daily job summary
 
 # When to run

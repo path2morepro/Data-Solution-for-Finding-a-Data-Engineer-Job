@@ -8,3 +8,7 @@ jobs:
       secrets:
         - type: azure
           connection_string: "{{ env_var('AZURE_STORAGE_CONNECTION_STRING') }}"
+    # For CI: fake files, nothing saved, no Azure key
+    ci:
+      type: duckdb
+      path: ":memory:"

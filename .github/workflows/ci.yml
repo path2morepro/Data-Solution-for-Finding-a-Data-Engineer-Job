@@ -1,0 +1,32 @@
+name: Unit Tests with Fake Keys
+
+# Run the tests on every push and pull request to main
+on:
+  push:
+    branches: [main]
+  # Trace: I guess this is the trigger
+  # Trace: but it should only for push right?
+  pull_request:
+    branches: [main]
+
+# GitHub may only read my code
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Trace: What do these steps mean?
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      # No keys here: the tests use fake ones, so they never touch Azure or send email
+      - name: Run unit tests
+        run: uv run pytest
+
+      # Build empty tables from the fake files, then run the dbt unit tests (not the data tests)
+      - name: Run dbt unit tests
+        working-directory: dbt
+        run: uv run dbt build --profiles-dir . --target ci --exclude "test_type:data"

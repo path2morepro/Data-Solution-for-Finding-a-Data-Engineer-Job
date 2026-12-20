@@ -3,7 +3,7 @@
 
 select *
 from read_json(
-    'azure://tracking/sent/*.json',
+    '{{ raw_path("tracking/sent/*.json") }}',
     columns = {
         ad_id: 'text', sent_at: 'timestamp', place: 'int', source: 'text', area: 'text',
         title: 'text', company: 'text', city: 'text', level: 'text', published_at: 'timestamp',

@@ -16,7 +16,7 @@ def test_raw_ads(tmp_path):
     (tmp_path / "2026-12-01.json").write_text(json.dumps({"hits": ads}))
 
     # Run the real SQL, but on my file instead of Azure
-    sql = SQL_FILE.read_text().replace("azure://raw", str(tmp_path))
+    sql = SQL_FILE.read_text().replace('{{ raw_path("raw/*.json") }}', f"{tmp_path}/*.json")
     rows = duckdb.sql(f"select ad_id, title, city from ({sql}\n)").fetchall()
 
     assert rows == [("1", "Data Engineer", "Lund"), ("2", "ML Engineer", None)]
