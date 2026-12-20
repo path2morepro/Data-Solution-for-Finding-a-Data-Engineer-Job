@@ -28,12 +28,13 @@ def test_days_back(monkeypatch, files, expected):
     assert tracking.days_back("raw") == expected
 
 
-# An email with 1 job -> a new file with that job and the time
+# An email with 1 job -> a new file with the user, that job and the time
 def test_save_sent(monkeypatch):
     blob = Mock()
     monkeypatch.setattr(tracking.BlobClient, "from_connection_string", blob)
-    tracking.save_sent([{"ad_id": "1", "published_at": datetime(2026, 12, 19, 14)}])
+    tracking.save_sent("me", [{"ad_id": "1", "published_at": datetime(2026, 12, 19, 14)}])
     assert blob.call_args.args[2].startswith(f"sent/{date.today()}T")
+    assert blob.call_args.args[2].endswith("_me.json")
     [row] = json.loads(blob.return_value.upload_blob.call_args.args[0])
     assert row["ad_id"] == "1"
     assert row["published_at"] == "2026-12-19 14:00:00"
@@ -75,3 +76,12 @@ def test_sent_today(monkeypatch, files, expected):
     container = Mock(list_blob_names=lambda: files)
     monkeypatch.setattr(tracking.ContainerClient, "from_connection_string", lambda *args: container)
     assert tracking.sent_today() == expected
+
+
+# A retry: was today's email already sent to this user?
+@pytest.mark.parametrize("user_id, expected", [("me", True), ("friend", False), (None, True)])
+def test_sent_today_to_user(monkeypatch, user_id, expected):
+    files = [file(0, "sent/").replace(".json", "T063000_me.json"), file(1, "sent/").replace(".json", "T063000_friend.json")]
+    container = Mock(list_blob_names=lambda: files)
+    monkeypatch.setattr(tracking.ContainerClient, "from_connection_string", lambda *args: container)
+    assert tracking.sent_today(user_id) == expected

@@ -4,12 +4,12 @@ from datetime import date, datetime, timedelta
 
 import requests
 from azure.storage.blob import BlobClient
-from settings import AZURE_KEY, RAW_CONTAINER, SEARCH_TEXT, ARBEITNOW_URL, GREENHOUSE_URL, COMPANIES
-from tracking import days_back
+from settings import AZURE_KEY, RAW_CONTAINER, ARBEITNOW_URL, GREENHOUSE_URL, COMPANIES
+from tracking import all_titles, days_back
 
-# These APIs can't search, so do it here: same words and same days as JobTech
-def is_wanted(text, published, since):
-    return SEARCH_TEXT in text.lower() and published >= since
+# These APIs can't search, so do it here: any user's job title, same days as JobTech
+def is_wanted(text, published, since, titles):
+    return any(title in text.lower() for title in titles) and published >= since
 
 
 # The day of the last good fetch, normally yesterday
@@ -30,6 +30,7 @@ def save(source, ads):
 def fetch_arbeitnow():
     # Read page by page, newest first, until a page has only old ads
     since = last_fetch("arbeitnow")
+    titles = all_titles()
     ads = {}  # by id, because the same ad can be on two pages
     page = 1
     # Trace: set a upper limit to api request times manually
@@ -42,7 +43,7 @@ def fetch_arbeitnow():
         dates = [date.fromtimestamp(job["created_at"]) for job in jobs]
 
         for job, published in zip(jobs, dates):
-            if is_wanted(job["title"] + job["description"], published, since):
+            if is_wanted(job["title"] + job["description"], published, since, titles):
                 ads[job["slug"]] = job
 
         if not jobs or max(dates) < since:
@@ -56,6 +57,7 @@ def fetch_arbeitnow():
 def fetch_greenhouse():
     # One request per company
     since = last_fetch("greenhouse")
+    titles = all_titles()
     ads = []
     for company in COMPANIES:
         response = requests.get(
@@ -64,7 +66,7 @@ def fetch_greenhouse():
         response.raise_for_status()
         for job in response.json()["jobs"]:
             published = datetime.fromisoformat(job["first_published"]).date()
-            if is_wanted(job["title"] + job["content"], published, since):
+            if is_wanted(job["title"] + job["content"], published, since, titles):
                 ads.append(job)
     save("greenhouse", ads)
 

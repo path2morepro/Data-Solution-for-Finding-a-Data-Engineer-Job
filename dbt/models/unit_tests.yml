@@ -30,9 +30,9 @@ unit_tests:
       rows:
         - {ad_id: "1", title: "New title", first_seen: "2026-12-01"}
 
-  # C5: Swedish rule. Jobs that need Swedish are removed.
+  # C5: Swedish rule. Every job stays, with how much Swedish it needs.
   - name: test_swedish
-    model: swe_matches
+    model: swe_jobs
     given:
       - input: ref('not4u')
         rows: []
@@ -45,14 +45,15 @@ unit_tests:
           - {ad_id: "empty lists, no Swedish letters", title: "Data Engineer", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Huss huss huss"}
     expect:
       rows:
+        - {ad_id: "must have", swedish: "required"}
         - {ad_id: "nice to have", swedish: "preferred"}
         - {ad_id: "only English", swedish: "not_mentioned"}
         - {ad_id: "empty lists, Swedish letters", swedish: "preferred"}
         - {ad_id: "empty lists, no Swedish letters", swedish: "not_mentioned"}
 
-  # C6: in Sweden: no senior jobs, no blocked companies, only data jobs
-  - name: test_swe_matches
-    model: swe_matches
+  # C6: in Sweden: the level from the title, and the employers that need citizenship
+  - name: test_swe_jobs
+    model: swe_jobs
     given:
       - input: ref('not4u')
         rows:
@@ -64,17 +65,20 @@ unit_tests:
           - {ad_id: "3", title: "Data Engineer Intern", company: "C"}
           - {ad_id: "4", title: "Data Engineer", company: "C"}
           - {ad_id: "blocked", title: "Data Engineer", company: "SAAB AKTIEBOLAG"}
-          - {ad_id: "other job", title: "Database Administrator", company: "C"}
     expect:
       rows:
-        - {ad_id: "2", level: "junior"}
-        - {ad_id: "3", level: "intern"}
-        - {ad_id: "4", level: "unclear"}
+        - {ad_id: "1", level: "senior", needs_citizenship: false}
+        - {ad_id: "2", level: "junior", needs_citizenship: false}
+        - {ad_id: "3", level: "intern", needs_citizenship: false}
+        - {ad_id: "4", level: "unclear", needs_citizenship: false}
+        - {ad_id: "blocked", level: "unclear", needs_citizenship: true}
 
-  # C6: abroad: written in English, no German needed, no high level, less than 3 years
-  - name: test_abroad_matches
-    model: arbeitnow_matches
+  # C6: abroad: only jobs written in English without German, with their level
+  - name: test_abroad_jobs
+    model: arbeitnow_jobs
     given:
+      - input: ref('countries')
+        rows: []
       - input: ref('arbeitnow_clean_ads')
         rows:
           - {ad_id: "fits", title: "Data Engineer", ad_text: "You will build the data platform with us"}
@@ -86,15 +90,93 @@ unit_tests:
           - {ad_id: "high level", title: "Staff Data Engineer", ad_text: "You will build the data platform with us"}
           - {ad_id: "3+ years", title: "Data Engineer", ad_text: "You have 3+ years with the cloud"}
           - {ad_id: "5 years", title: "Data Engineer", ad_text: "You have at least 5 years of work experience with the cloud"}
-          - {ad_id: "other job", title: "Backend Engineer", ad_text: "You will build the data platform with us"}
     expect:
       rows:
         - {ad_id: "fits", level: "unclear"}
         - {ad_id: "junior", level: "junior"}
         - {ad_id: "1-3 years", level: "unclear"}
         - {ad_id: "old company", level: "unclear"}
+        - {ad_id: "high level", level: "senior"}
+        - {ad_id: "3+ years", level: "senior"}
+        - {ad_id: "5 years", level: "senior"}
 
-  # C7: Swedish jobs first, all days together, and jobs abroad only fill up to 5
+  # C10: Greenhouse: every country in the free-text location, or none if unknown
+  - name: test_countries
+    model: greenhouse_jobs
+    given:
+      - input: ref('countries')
+        rows:
+          - {word: "berlin", country: "germany"}
+          - {word: "london", country: "united kingdom"}
+          - {word: "uk", country: "united kingdom"}
+      - input: ref('greenhouse_clean_ads')
+        rows:
+          - {ad_id: "two cities", title: "Data Engineer", city: "Berlin; London, UK", ad_text: "You will build the data platform with us"}
+          - {ad_id: "unknown", title: "Data Engineer", city: "Headquarter", ad_text: "You will build the data platform with us"}
+    expect:
+      rows:
+        - {ad_id: "two cities", countries: "[germany, united kingdom]"}
+        - {ad_id: "unknown", countries: "[]"}
+
+  # C11: the filter. User "en" wants junior jobs, has no Swedish, and also looks in Germany (and the UK, but that's never allowed).
+  # User "sv" wants senior jobs, speaks Swedish, and only looks in Sweden.
+  - name: test_user_jobs
+    model: user_jobs
+    given:
+      - input: ref('user')
+        rows:
+          - {user_id: "en", titles: "[data engineer]", levels: "[intern, junior]", swedish: false, countries: "[germany, united kingdom]"}
+          - {user_id: "sv", titles: "[data analyst, data engineer]", levels: "[senior]", swedish: true, countries: "[]"}
+      - input: ref('jobs')
+        rows:
+          - {ad_id: "junior", title: "Junior Data Engineer", level: "junior", area: "Sweden", countries: "[sweden]"}
+          - {ad_id: "senior", title: "Senior Data Engineer", level: "senior", area: "Sweden", countries: "[sweden]"}
+          - {ad_id: "unclear level", title: "Data Engineer", level: "unclear", area: "Sweden", countries: "[sweden]"}
+          - {ad_id: "needs Swedish", title: "Data Engineer", level: "unclear", swedish: "required", area: "Sweden", countries: "[sweden]"}
+          - {ad_id: "needs citizenship", title: "Data Engineer", level: "unclear", needs_citizenship: true, area: "Sweden", countries: "[sweden]"}
+          - {ad_id: "in Germany", title: "Data Engineer", level: "unclear", area: "abroad", countries: "[germany]"}
+          - {ad_id: "in France", title: "Data Engineer", level: "unclear", area: "abroad", countries: "[france]"}
+          - {ad_id: "analyst", title: "Data Analyst", level: "unclear", area: "Sweden", countries: "[sweden]"}
+          - {ad_id: "other job", title: "Database Engineer", level: "unclear", area: "Sweden", countries: "[sweden]"}
+          - {ad_id: "in the UK", title: "Data Engineer", level: "unclear", area: "abroad", countries: "[united kingdom]"}
+          - {ad_id: "Berlin or London", title: "Data Engineer", level: "unclear", area: "abroad", countries: "[germany, united kingdom]"}
+          - {ad_id: "remote", title: "Data Engineer", level: "unclear", area: "Sweden", countries: "[sweden]", remote: true}
+    expect:
+      rows:
+        - {user_id: "en", ad_id: "junior"}
+        - {user_id: "en", ad_id: "unclear level"}
+        - {user_id: "en", ad_id: "in Germany"}
+        - {user_id: "en", ad_id: "Berlin or London"}
+        - {user_id: "sv", ad_id: "senior"}
+        - {user_id: "sv", ad_id: "unclear level"}
+        - {user_id: "sv", ad_id: "needs Swedish"}
+        - {user_id: "sv", ad_id: "needs citizenship"}
+        - {user_id: "sv", ad_id: "analyst"}
+
+  # C12: remote if the source says so, or the location or title says "remote"
+  - name: test_remote
+    model: jobs
+    given:
+      - input: ref('swe_jobs')
+        rows:
+          - {ad_id: "Distansarbete", title: "Data Engineer", city: "Lund", countries: "[sweden]", remote: true}
+          - {ad_id: "on site", title: "Data Engineer", city: "Lund", countries: "[sweden]", remote: false}
+      - input: ref('arbeitnow_jobs')
+        rows:
+          - {ad_id: "title says it", title: "Data Engineer (Remote)", city: "Berlin", countries: "[germany]", remote: false}
+      - input: ref('greenhouse_jobs')
+        rows:
+          - {ad_id: "location says it", title: "Data Engineer", city: "France, Remote", countries: "[france]"}
+          - {ad_id: "remote control", title: "Data Engineer, Remotely Operated Vehicles", city: "Paris", countries: "[france]"}
+    expect:
+      rows:
+        - {ad_id: "Distansarbete", remote: true}
+        - {ad_id: "on site", remote: false}
+        - {ad_id: "title says it", remote: true}
+        - {ad_id: "location says it", remote: true}
+        - {ad_id: "remote control", remote: false}
+
+  # C7: for each user: Swedish jobs first, then the levels in the profile's order, and at most 5
   - name: test_matches
     model: matches
     overrides:
@@ -103,27 +185,27 @@ unit_tests:
     given:
       - input: ref('sent_jobs')
         rows: []
-      - input: ref('swe_matches')
+      - input: ref('user_jobs')
         rows:
-          - {ad_id: "swe", first_seen: "2026-12-20", level: "unclear"}
-          - {ad_id: "swe junior, 2 days ago", first_seen: "2026-12-18", level: "junior"}
-      - input: ref('arbeitnow_matches')
-        rows:
-          - {ad_id: "abroad, old", first_seen: "2026-12-19", level: "unclear", published_at: "2026-12-18"}
-          - {ad_id: "abroad, fresh", first_seen: "2026-12-20", level: "unclear", published_at: "2026-12-20"}
-      - input: ref('greenhouse_matches')
-        rows:
-          - {ad_id: "abroad, junior", first_seen: "2026-12-18", level: "junior", published_at: "2026-12-18"}
-          - {ad_id: "abroad, place 6", first_seen: "2026-12-18", level: "unclear", published_at: "2026-12-17"}
+          - {user_id: "a", user_levels: "[intern, junior]", ad_id: "swe", area: "Sweden", first_seen: "2026-12-20", level: "unclear"}
+          - {user_id: "a", user_levels: "[intern, junior]", ad_id: "swe junior", area: "Sweden", first_seen: "2026-12-18", level: "junior"}
+          - {user_id: "a", user_levels: "[intern, junior]", ad_id: "swe intern", area: "Sweden", first_seen: "2026-12-19", level: "intern"}
+          - {user_id: "a", user_levels: "[intern, junior]", ad_id: "abroad junior", area: "abroad", first_seen: "2026-12-18", level: "junior", published_at: "2026-12-18"}
+          - {user_id: "a", user_levels: "[intern, junior]", ad_id: "abroad fresh", area: "abroad", first_seen: "2026-12-20", level: "unclear", published_at: "2026-12-20"}
+          - {user_id: "a", user_levels: "[intern, junior]", ad_id: "abroad place 6", area: "abroad", first_seen: "2026-12-19", level: "unclear", published_at: "2026-12-18"}
+          - {user_id: "b", user_levels: "[senior]", ad_id: "swe", area: "Sweden", first_seen: "2026-12-20", level: "unclear"}
+          - {user_id: "b", user_levels: "[senior]", ad_id: "swe senior", area: "Sweden", first_seen: "2026-12-20", level: "senior"}
     expect:
       rows:
-        - {ad_id: "swe junior, 2 days ago", place: 1}
-        - {ad_id: "swe", place: 2}
-        - {ad_id: "abroad, junior", place: 3}
-        - {ad_id: "abroad, fresh", place: 4}
-        - {ad_id: "abroad, old", place: 5}
+        - {user_id: "a", ad_id: "swe intern", place: 1}
+        - {user_id: "a", ad_id: "swe junior", place: 2}
+        - {user_id: "a", ad_id: "swe", place: 3}
+        - {user_id: "a", ad_id: "abroad junior", place: 4}
+        - {user_id: "a", ad_id: "abroad fresh", place: 5}
+        - {user_id: "b", ad_id: "swe senior", place: 1}
+        - {user_id: "b", ad_id: "swe", place: 2}
 
-  # C7: never send a job again, a closed job, or a job from before the last email
+  # C7: never send a job to the same user again, a closed job, or a job from before the last email
   - name: test_what_to_send
     model: matches
     overrides:
@@ -132,21 +214,21 @@ unit_tests:
     given:
       - input: ref('sent_jobs')
         rows:
-          - {ad_id: "already sent"}
-      - input: ref('swe_matches')
+          - {user_id: "a", ad_id: "sent to a"}
+          - {ad_id: "sent before users"}  # old files have no user_id
+      - input: ref('user_jobs')
         rows:
-          - {ad_id: "new", first_seen: "2026-12-20"}
-          - {ad_id: "missed yesterday", first_seen: "2026-12-19"}
-          - {ad_id: "before the last email", first_seen: "2026-12-18"}
-          - {ad_id: "already sent", first_seen: "2026-12-19"}
-          - {ad_id: "closes today", first_seen: "2026-12-20", deadline: "2026-12-20"}
-          - {ad_id: "closed yesterday", first_seen: "2026-12-20", deadline: "2026-12-19"}
-      - input: ref('arbeitnow_matches')
-        rows: []
-      - input: ref('greenhouse_matches')
-        rows: []
+          - {user_id: "a", ad_id: "new", first_seen: "2026-12-20"}
+          - {user_id: "a", ad_id: "missed yesterday", first_seen: "2026-12-19"}
+          - {user_id: "a", ad_id: "before the last email", first_seen: "2026-12-18"}
+          - {user_id: "a", ad_id: "sent to a", first_seen: "2026-12-19"}
+          - {user_id: "b", ad_id: "sent to a", first_seen: "2026-12-19"}
+          - {user_id: "a", ad_id: "sent before users", first_seen: "2026-12-19"}
+          - {user_id: "a", ad_id: "closes today", first_seen: "2026-12-20", deadline: "2026-12-20"}
+          - {user_id: "a", ad_id: "closed yesterday", first_seen: "2026-12-20", deadline: "2026-12-19"}
     expect:
       rows:
-        - {ad_id: "new"}
-        - {ad_id: "missed yesterday"}
-        - {ad_id: "closes today"}
+        - {user_id: "a", ad_id: "new"}
+        - {user_id: "a", ad_id: "missed yesterday"}
+        - {user_id: "a", ad_id: "closes today"}
+        - {user_id: "b", ad_id: "sent to a"}

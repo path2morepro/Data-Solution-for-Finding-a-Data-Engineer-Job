@@ -1,27 +1,29 @@
 import json
 import os
+import smtplib
 from datetime import date
+from email.message import EmailMessage
 
 import duckdb
-import requests
 
 from settings import DATABASE, DBT_FOLDER
-from tracking import failed_today, save_sent
+from tracking import failed_today, save_sent, sent_today
 
-EMAIL_API_URL = "https://api.resend.com/emails"
+GMAIL_SERVER = "smtp.gmail.com"
 
 
-# Get the jobs to send, best first, and the number of bad rows
+# Get the users, the jobs to send (per user, best first), and the number of bad rows
 def read_tables():
     with duckdb.connect(str(DATABASE), read_only=True) as database:
-        result = database.execute("select * from matches order by place")
+        users = database.execute('select user_id, email from "user" order by user_id').fetchall()
+        result = database.execute("select * from matches order by user_id, place")
         columns = [column[0] for column in result.description]
         jobs = [dict(zip(columns, row)) for row in result.fetchall()]
         bad_rows = sum(
             database.execute(f"select count(*) from {source}_bad_ads").fetchone()[0]
             for source in ["jobtech", "arbeitnow", "greenhouse"]
         )
-    return jobs, bad_rows
+    return users, jobs, bad_rows
 
 
 # Names of the dbt tests that only gave a warning in the last build
@@ -30,8 +32,8 @@ def test_warnings():
     return [result["unique_id"].split(".")[2] for result in results if result["status"] == "warn"]
 
 
-def write_summary(jobs, bad_rows, failed_sources=(), warnings=()):
-    # Write one short block per job
+# One short block per job
+def write_summary(jobs):
     lines = [f"{len(jobs)} new matching jobs" if jobs else "No jobs today", ""]
     for job in jobs:
         deadline = job["deadline"]
@@ -43,8 +45,12 @@ def write_summary(jobs, bad_rows, failed_sources=(), warnings=()):
         )
         lines.append(job["link"])
         lines.append("")
+    return "\n".join(lines)
 
-    # Then everything that went wrong
+
+# Everything that went wrong. Only I get this, in its own email.
+def write_problems(bad_rows, failed_sources=(), warnings=()):
+    lines = []
     if failed_sources:
         lines.append(f"Could not fetch: {', '.join(failed_sources)}")
     if warnings:
@@ -53,32 +59,50 @@ def write_summary(jobs, bad_rows, failed_sources=(), warnings=()):
     return "\n".join(lines)
 
 
-def send_email(text):
-    response = requests.post(
-        EMAIL_API_URL,
-        headers={"Authorization": f"Bearer {os.environ['RESEND']}"},
-        json={
-            "from": "Job pipeline <onboarding@resend.dev>",
-            "to": os.environ["EMAIL"],
-            "subject": f"New jobs {date.today()}",
-            "text": text,
-        },
-        timeout=30,
-    )
-    if not response.ok:
-        raise RuntimeError(f"Email not sent: {response.text}")
-    print("Email sent")
+# Send from my Gmail, with an app password (not my real password)
+def send_email(to, text, subject="New jobs"):
+    message = EmailMessage()
+    message["From"] = os.environ["EMAIL"]
+    message["To"] = to
+    message["Subject"] = f"{subject} {date.today()}"
+    message.set_content(text)
+    with smtplib.SMTP_SSL(GMAIL_SERVER, 465, timeout=30) as server:
+        server.login(os.environ["EMAIL"], os.environ["GMAIL_APP_PASSWORD"])
+        server.send_message(message)
 
 
 def notify():
-    # Sends an email if there is an email key, otherwise just prints
-    jobs, bad_rows = read_tables()
-    summary = write_summary(jobs, bad_rows, failed_today(), test_warnings())
-    if "RESEND" in os.environ:
-        send_email(summary)
-        save_sent(jobs)  # only after the email is sent: if it fails, the jobs come again next time
-    else:
-        print(summary)
+    # One email per user, and a report to me if something went wrong. Without a Gmail key, just print.
+    users, jobs, bad_rows = read_tables()
+    failed_sources, warnings = failed_today(), test_warnings()
+    problems = write_problems(bad_rows, failed_sources, warnings)
+    print(problems)
+    failed = []
+    for user_id, email in users:
+        their_jobs = [job for job in jobs if job["user_id"] == user_id]
+        text = write_summary(their_jobs)
+        if "GMAIL_APP_PASSWORD" not in os.environ:
+            print(f"--- {user_id}\n{text}")
+        elif sent_today(user_id):
+            print(f"Already sent to {user_id} today")  # so a retry never sends twice
+        else:
+            try:
+                send_email(email, text)
+                save_sent(user_id, their_jobs)  # only after the email is sent: if it fails, the jobs come again
+                print(f"Email sent to {user_id}")
+            except Exception as error:  # one broken address doesn't stop the others
+                print(f"Email to {user_id} failed: {type(error).__name__}")  # no address: GitHub logs are public
+                failed.append(user_id)
+    # The report goes to my own Gmail (EMAIL), only on days with a problem
+    if (failed_sources or warnings) and "GMAIL_APP_PASSWORD" in os.environ:
+        try:
+            send_email(os.environ["EMAIL"], problems, subject="Pipeline problems")
+            print("Problem report sent")
+        except Exception as error:
+            print(f"Problem report failed: {type(error).__name__}")
+            failed.append("problem report")
+    if failed:
+        raise RuntimeError(f"Email not sent to: {', '.join(failed)}")  # the task fails, a retry sends only these
 
 
 if __name__ == "__main__":

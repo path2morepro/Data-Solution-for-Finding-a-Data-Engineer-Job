@@ -3,6 +3,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+
+
 # What to search for
 # Trace: This one should be looser, or kinda softmatch
 SEARCH_TEXT = "data engineer"

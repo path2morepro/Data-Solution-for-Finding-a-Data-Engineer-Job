@@ -17,43 +17,37 @@
 -- low coupling design, it could be changed frequently
 -- high performance: avoid processing the ads I don't need at very begining
 
--- All jobs that passed the filters
-with all_jobs as (
-    select 'Sweden' as area, * from {{ ref('swe_matches') }}
-    union all by name
-    select 'abroad' as area, * from {{ ref('arbeitnow_matches') }}
-    union all by name
-    select 'abroad' as area, * from {{ ref('greenhouse_matches') }}
-),
-
--- Only jobs found since the last email, still open, and not sent before
-to_send as (
+-- Every job a user can take (the filter is in user_jobs.sql)
+-- Only jobs found since the last email, still open, and not sent to this user before
+with to_send as (
     select *
-    from all_jobs
+    from {{ ref('user_jobs') }} as jobs
     where first_seen > {{ today() }} - {{ var('days_back') }}  -- normally 1 = only today
         and (deadline is null or deadline >= {{ today() }})
         and not exists (
             select 1
             from {{ ref('sent_jobs') }} as sent
-            where sent.ad_id = all_jobs.ad_id
+            where sent.ad_id = jobs.ad_id
+                and (sent.user_id = jobs.user_id or sent.user_id is null)  -- files from before users count for everyone
         )
 ),
 
--- Put all days together and give each job a place
+-- Put all days together and give each job a place, for each user
 ranked as (
     select
         *,
         row_number() over (
+            partition by user_id
             order by
                 area = 'Sweden' desc,  -- Swedish jobs first
-                case level when 'intern' then 1 when 'junior' then 2 else 3 end,
+                coalesce(list_position(user_levels, level), 99),  -- the order of levels in the profile, unclear last
                 published_at desc      -- then the freshest
         ) as place
     from to_send
 )
 
 select
-    place, area, source, ad_id, title, company, city,
+    user_id, place, area, source, ad_id, title, company, city,
     level, published_at, first_seen, deadline, link, ad_text
 from ranked
 where place <= 5  -- so jobs abroad only fill up what Sweden leaves

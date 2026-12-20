@@ -1,5 +1,6 @@
--- D5: the email never has more than 5 jobs
+-- D5: at most 5 jobs in each user's email
 
-select count(*) as jobs
+select user_id, count(*) as jobs
 from {{ ref('matches') }}
+group by user_id
 having count(*) > 5

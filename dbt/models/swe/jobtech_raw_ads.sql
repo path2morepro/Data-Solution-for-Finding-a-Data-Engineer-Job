@@ -32,6 +32,7 @@ select
     ad ->> '$.description.text' as ad_text,
     ad ->> '$.must_have.languages' as must_have_languages,
     ad ->> '$.nice_to_have.languages' as nice_to_have_languages,
+    ad ->> '$.workplace_model.label' as workplace_model,  -- on site, hybrid or remote, often empty
     file_date
 from ads
 

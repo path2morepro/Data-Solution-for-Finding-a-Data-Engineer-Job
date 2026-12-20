@@ -62,7 +62,7 @@ It looks back at most 3 days, because old jobs are worth less to me than fresh o
 | **Airflow** | Starts the run on time, runs the sources in parallel, retries them, and shows every run on a web page. |
 | **Docker** | Packs Airflow and my code, so they run the same on my laptop and on my server. Rootless, so the containers have no more power than my service account. |
 | **GitHub Actions** | Runs the tests on every push (CI). Also the backup run: free, but it can start hours late. |
-| **Resend** | Sends the email without my email password. It's also free for this use. |
+| **Gmail** | Sends one email to each user from my Gmail, with an app password instead of my real password. Free, and it can send to anyone. |
 
 Each source has its own small tables, where one row is one ad, and they meet in one table at the end. So I can change the rules for one source without breaking the others. A star schema would not help yet, with only one question to answer.
 
@@ -72,6 +72,8 @@ Each source has its own small tables, where one row is one ad, and they meet in 
 |---|---|---|
 | **Unit tests** (pytest, dbt) | Is my logic right? Made-up input, known answer. | On every push, on GitHub, with fake files and no keys. SQL: also in every run. |
 | **Data tests** (dbt) | Is today's data healthy? | In every run |
+
+![Every code unit (C) and data unit (D) with its tests. Drawn in stage 1, with one source](docs/tests.svg)
 
 Only code with green tests goes to my server. For now I update the server by hand: `git pull` there.
 
@@ -87,7 +89,7 @@ Then run the pipeline. The first run also installs everything.
 
     uv run scripts/run.py
 
-The summary is printed in the terminal. To get it by email, also add `RESEND` (a Resend API key) and `EMAIL` (your address) to `.env`.
+The summary is printed in the terminal. To send it by email, also add `EMAIL` (your Gmail address) and `GMAIL_APP_PASSWORD` (a Gmail app password) to `.env`. Each user's profile is a JSON file in `tracking/users/`.
 
 To run it every day on GitHub, add the same three values as repository secrets. The schedule is in `.github/workflows/daily.yml`.
 

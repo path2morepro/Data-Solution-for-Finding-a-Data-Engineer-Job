@@ -5,7 +5,7 @@ select *
 from read_json(
     '{{ raw_path("tracking/sent/*.json") }}',
     columns = {
-        ad_id: 'text', sent_at: 'timestamp', place: 'int', source: 'text', area: 'text',
+        user_id: 'text', ad_id: 'text', sent_at: 'timestamp', place: 'int', source: 'text', area: 'text',
         title: 'text', company: 'text', city: 'text', level: 'text', published_at: 'timestamp',
         first_seen: 'date', deadline: 'timestamp', link: 'text', ad_text: 'text'
     }

@@ -1,6 +1,6 @@
 # Trace: Test if the values of columns in ads are legal
 models:
-  - name: swe_matches
+  - name: swe_jobs
     columns:
       - name: ad_id
         data_tests: [unique, not_null]
@@ -8,28 +8,14 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [preferred, not_mentioned]
+                values: [required, preferred, not_mentioned]
       - name: level
         data_tests:
           - accepted_values:
               arguments:
-                values: [junior, intern, unclear]
+                values: [intern, junior, unclear, senior]
 
-  # D6: no job is twice in the email
-  - name: matches
+  - name: jobs
     columns:
       - name: ad_id
         data_tests: [unique, not_null]
-      - name: level  # no senior job from any source
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: [junior, intern, unclear]
-
-  # D7: I never got the same job twice. Only a warning, because it has already happened.
-  - name: sent_jobs
-    columns:
-      - name: ad_id
-        data_tests:
-          - unique:
-              config: {severity: warn}

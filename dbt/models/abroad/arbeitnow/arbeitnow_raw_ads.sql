@@ -15,6 +15,7 @@ select
     ad ->> '$.location' as city,
     to_timestamp(cast(ad ->> '$.created_at' as bigint))::timestamp as published_at,
     ad ->> '$.url' as link,
+    cast(ad ->> '$.remote' as boolean) as remote,
     {{ remove_html("ad ->> '$.description'") }} as ad_text,
     file_date
 from ads

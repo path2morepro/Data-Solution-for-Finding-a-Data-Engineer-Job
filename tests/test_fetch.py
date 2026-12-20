@@ -9,14 +9,19 @@ import fetch
 
 
 # Fake API answer
-def api_answer(total, status=200):
+def api_answer(total, status=200, hits=()):
     # build fake api answer by hand
     response = requests.Response()
     response.status_code = status
-    response._content = json.dumps({"total": {"value": total}, "hits": []}).encode()
+    response._content = json.dumps({"total": {"value": total}, "hits": list(hits)}).encode()
     # Trace: By default setting, it won't show up on the screen
     print(response)
     return response
+
+# The ads in today's saved file
+def saved_ads(storage):
+    return json.loads(storage[f"{date.today()}.json"])["hits"]
+
 
 @pytest.fixture
 def storage(monkeypatch):
@@ -37,6 +42,7 @@ def storage(monkeypatch):
     # Trace: name probably means file_name in fetch() (today's date)
     monkeypatch.setattr(fetch, "BlobClient", FakeBlobClient)  # fetch.py now uses the fake one
     monkeypatch.setattr(fetch, "days_back", lambda container: 1)  # the last fetch was yesterday
+    monkeypatch.setattr(fetch, "all_titles", lambda: ["data engineer"])  # one user, one title
 
     # Trace: this return will be used to assign storage variable
     return files
@@ -44,7 +50,7 @@ def storage(monkeypatch):
 
 # C1: If all the code run normally, in the most cases it won't fail.
 def test_saves_answer(monkeypatch, storage):
-    answer = api_answer(total=3)
+    answer = api_answer(total=1, hits=[{"id": "1"}])
     # see if storage is assigned before fetch get called
     # run pytest -s tests/test_fetch.py::test_saves_answer
     print(storage)
@@ -52,16 +58,17 @@ def test_saves_answer(monkeypatch, storage):
     monkeypatch.setattr(requests, "get", lambda *args, **kwargs: answer)
     fetch.fetch()
     print(storage)
-    assert storage == {f"{date.today()}.json": answer.content}
+    assert saved_ads(storage) == [{"id": "1"}]
 
 
 # C1: run twice -> still 1 file, with the newest answer
 def test_run_twice(monkeypatch, storage):
-    for total in [3, 5]:
-        answer = api_answer(total)
+    for ad_id in ["first", "second"]:
+        answer = api_answer(total=1, hits=[{"id": ad_id}])
         monkeypatch.setattr(requests, "get", lambda *args, **kwargs: answer)
         fetch.fetch()
-    assert storage == {f"{date.today()}.json": answer.content}
+    assert list(storage) == [f"{date.today()}.json"]
+    assert saved_ads(storage) == [{"id": "second"}]
 
 
 # C1: the last fetch was 3 days ago -> ask for ads since then
@@ -90,3 +97,17 @@ def test_too_many_ads(monkeypatch, storage):
     with pytest.raises(RuntimeError):
         fetch.fetch()
     assert storage == {}
+
+
+# C1: two users' titles -> one request each, an ad found by both is saved once, and all ads are asked for
+def test_two_titles(monkeypatch, storage):
+    answers = {
+        "data engineer": api_answer(total=2, hits=[{"id": "1"}, {"id": "2"}]),
+        "data analyst": api_answer(total=2, hits=[{"id": "2"}, {"id": "3"}]),
+    }
+    get = Mock(side_effect=lambda url, params, timeout: answers[params["q"]])
+    monkeypatch.setattr(requests, "get", get)
+    monkeypatch.setattr(fetch, "all_titles", lambda: ["data analyst", "data engineer"])
+    fetch.fetch()
+    assert sorted(ad["id"] for ad in saved_ads(storage)) == ["1", "2", "3"]
+    assert get.call_args.kwargs["params"]["limit"] == 100  # the API gives only 10 without it

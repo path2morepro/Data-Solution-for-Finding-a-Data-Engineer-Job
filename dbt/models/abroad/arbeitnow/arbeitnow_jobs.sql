@@ -1,3 +1,6 @@
+-- Every job from Arbeitnow that all users can read: in English, no German needed.
+-- Each user's own rules are in user_jobs.sql
+
 -- Trace: well I actually don't need to write this in a separate file
 -- Trace: but just in case my "user" speak german, so it's easy to maintain
 -- Trace: they'd better can
@@ -15,7 +18,7 @@ entry_level as (
     from no_german
 )
 
-select *
+select entry_level.*, coalesce(found.countries, []) as countries  -- [] = unknown, no user gets it
 from entry_level
-where level != 'senior'
-    and regexp_matches(title, '\b(data|analytics|machine learning|ml|ai)\b', 'i')
+left join {{ countries_in('entry_level') }} as found using (ad_id)  -- not only Germany: also London, Paris, Bern...
+
