@@ -112,7 +112,7 @@ The DAG is in `airflow/dags/job_pipeline.py`. It starts paused: unpause it on th
 
 ## Next
 
-**Track my applications.** The jobs I was sent are already saved. Next, I add what happened to each one: applied, interview, rejected.
+**A service for many users.** Each user gets a profile, the filter uses it, and each user gets their own email with the best 5 jobs for them. After that, users can track what happened to their applications.
 
 I score each idea by value (how much it helps) and effort (how much I need to learn), and start with high value and low effort.
 

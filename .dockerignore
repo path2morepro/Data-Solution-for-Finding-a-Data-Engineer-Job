@@ -4,5 +4,6 @@
 data/
 dbt/target/
 dbt/logs/
-airflow/
 .git/
+.pytest_cache/
+**/__pycache__/

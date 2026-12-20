@@ -3,7 +3,9 @@
 # Start: docker compose up -d   Web page: http://localhost:8080 (through an SSH tunnel)
 
 x-airflow: &airflow
-  build: .
+  build:
+    context: .
+    target: mounted  # Option A in the Dockerfile: my code is mounted, see volumes
   image: job-pipeline-airflow  # built once, used by all Airflow services
   # Rootless Docker: root in the container is only my svc account outside
   user: "0:0"
@@ -20,6 +22,14 @@ x-airflow: &airflow
     - ./airflow/dags:/opt/airflow/dags
     - airflow-logs:/opt/airflow/logs
     - .:/opt/pipeline  # my code and .env, read by the tasks
+  # Option B, ship an image (end of the Dockerfile): the code is inside the image.
+  # To switch, use these lines instead of build and volumes above, then: docker compose up -d --build
+  # build:
+  #   context: .
+  #   target: shipped
+  # env_file: .env  # the keys, because .env is never copied into the image
+  # volumes:
+  #   - airflow-logs:/opt/airflow/logs
   restart: always
   depends_on: &airflow-depends-on
     postgres:

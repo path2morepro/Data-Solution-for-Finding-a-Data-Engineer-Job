@@ -26,6 +26,8 @@ with DAG(
         trigger_rule="all_done_min_one_success",  # wait for all fetches, go on if at least one worked
         retries=0,  # a failed test fails again, so don't retry
     )
+    # Trace: after build, the data test should be performed here
+    # Trace: if failed, we may need to have a simpe rollback mechanism 
     send = BashOperator(task_id="send_email", bash_command=f"{RUN} notify")
 
     fetches >> build >> send

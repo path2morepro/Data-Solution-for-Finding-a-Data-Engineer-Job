@@ -1,0 +1,48 @@
+name: Continuous Deploy 
+
+# Runs on my server, through a self-hosted GitHub runner (it asks GitHub for work, no port is opened).
+# Setup once on the server, as svc:
+#   1. GitHub repo > Settings > Actions > Runners > New self-hosted runner (Linux): run its commands,
+#      and give config.sh the extra option: --labels legion
+#   2. Keep it running after a reboot: a systemd user service that starts ~/actions-runner/run.sh
+#   3. Settings > Actions > General > Fork pull request workflows:
+#      "Require approval for all outside collaborators", so nobody else's pull request runs anything
+
+# After the tests finish. This file is always read from main, never from a pull request.
+on:
+  workflow_run:
+    workflows: ["Unit Tests with Fake Keys"]  # the name in ci.yml: change both together
+    types: [completed]
+
+permissions:
+  contents: read
+
+# One deploy at a time
+# Trace: "concurrency" means NO concurrency allowed for jobs in deploy...
+concurrency:
+  group: deploy
+
+jobs:
+  deploy:
+    # Only if the tests passed, after my own push to main
+    # Trace: why "github_repository" is necessary? 
+    # Trace: check if the push comes from a fork
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: [self-hosted, legion]
+    timeout-minutes: 15
+
+    steps:
+      # Get the new code, then rebuild only what changed (Option A: the code is mounted)
+      # Trace: I suppose this run also works for option B
+      # Trace: "--ff-only " stops the deploy if someone changed files directly on the server, instead of overwriting them.
+      - name: Update and restart
+        run: |
+          export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
+          cd ~/pipeline
+          git pull --ff-only  
+          docker compose up -d --build
+          docker compose ps

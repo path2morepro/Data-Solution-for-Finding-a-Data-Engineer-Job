@@ -6,6 +6,7 @@ on:
     branches: [main]
   # Trace: I guess this is the trigger
   # Trace: but it should only for push right?
+  # Trace: yes but it's fine since it will run on the github machine and also read only
   pull_request:
     branches: [main]
 
@@ -19,7 +20,9 @@ jobs:
     timeout-minutes: 10
     # Trace: What do these steps mean?
     steps:
+      # Trace: download my repo on github machine
       - uses: actions/checkout@v7
+      # Trace: install uv
       - uses: astral-sh/setup-uv@v10.4.2
 
       # No keys here: the tests use fake ones, so they never touch Azure or send email
