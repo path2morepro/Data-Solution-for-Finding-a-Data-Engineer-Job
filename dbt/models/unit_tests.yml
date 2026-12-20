@@ -40,16 +40,31 @@ unit_tests:
         rows:
           - {ad_id: "must have", title: "Data Engineer", must_have_languages: "[Svenska, Engelska]", ad_text: "Data job"}
           - {ad_id: "nice to have", title: "Data Engineer", must_have_languages: "[Engelska]", nice_to_have_languages: "[Svenska]", ad_text: "Data job"}
-          - {ad_id: "only English", title: "Data Engineer", must_have_languages: "[Engelska]", nice_to_have_languages: "[]", ad_text: "Data job in Malmö"}
-          - {ad_id: "empty lists, Swedish letters", title: "Data Engineer", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Jag måste hälsa till mosen i Linköping!"}
-          - {ad_id: "empty lists, no Swedish letters", title: "Data Engineer", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Huss huss huss"}
+          - {ad_id: "only English", title: "Data Engineer", must_have_languages: "[Engelska]", nice_to_have_languages: "[]", ad_text: "Data job in Malmö with you and the team"}
+          - {ad_id: "written in Swedish", title: "Data Engineer", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Jag måste hälsa till mosen i Linköping!"}
+          - {ad_id: "English, Swedish city", title: "Data Engineer", must_have_languages: "[]", nice_to_have_languages: "[]", ad_text: "Work with the team and you in Göteborg"}
+          # The language lists are empty: the text decides
+          - {ad_id: "fluent", title: "Data Engineer", ad_text: "We build data platforms with you.\nFluent Swedish and English required."}
+          - {ad_id: "tal och skrift", title: "Data Engineer", ad_text: "Du har goda kunskaper i svenska och engelska, i tal och skrift."}
+          - {ad_id: "meriterande", title: "Data Engineer", ad_text: "Vi söker dig.\nKunskaper i svenska är meriterande."}
+          - {ad_id: "under a plus heading", title: "Data Engineer", ad_text: "Requirements\nPython and SQL with the team.\nNice to have\nSwedish skills or experience with Nordic teams."}
+          - {ad_id: "company name", title: "Data Engineer", ad_text: "Svenska kraftnät is looking for you and the team with data skills."}
+          - {ad_id: "application in Swedish", title: "Data Engineer", ad_text: "Send your CV in Swedish or English with the letter and you are done."}
+          - {ad_id: "citizenship", title: "Data Engineer", ad_text: "Swedish citizenship is required, with the check and you know it."}
     expect:
       rows:
         - {ad_id: "must have", swedish: "required"}
         - {ad_id: "nice to have", swedish: "preferred"}
         - {ad_id: "only English", swedish: "not_mentioned"}
-        - {ad_id: "empty lists, Swedish letters", swedish: "preferred"}
-        - {ad_id: "empty lists, no Swedish letters", swedish: "not_mentioned"}
+        - {ad_id: "written in Swedish", swedish: "preferred"}
+        - {ad_id: "English, Swedish city", swedish: "not_mentioned"}
+        - {ad_id: "fluent", swedish: "required"}
+        - {ad_id: "tal och skrift", swedish: "required"}
+        - {ad_id: "meriterande", swedish: "preferred"}
+        - {ad_id: "under a plus heading", swedish: "preferred"}
+        - {ad_id: "company name", swedish: "not_mentioned"}
+        - {ad_id: "application in Swedish", swedish: "not_mentioned"}
+        - {ad_id: "citizenship", swedish: "not_mentioned"}
 
   # C6: in Sweden: the level from the title, and the employers that need citizenship
   - name: test_swe_jobs
@@ -65,6 +80,11 @@ unit_tests:
           - {ad_id: "3", title: "Data Engineer Intern", company: "C"}
           - {ad_id: "4", title: "Data Engineer", company: "C"}
           - {ad_id: "blocked", title: "Data Engineer", company: "SAAB AKTIEBOLAG"}
+          # Other employers: the text decides. Only a sure requirement counts
+          - {ad_id: "citizenship in text", title: "Data Engineer", company: "C", ad_text: "Vi söker dig.\nFör denna position krävs svenskt medborgarskap."}
+          - {ad_id: "security class", title: "Data Engineer", company: "C", ad_text: "Tjänsten är säkerhetsklassad och kräver godkänd säkerhetsprövning."}
+          - {ad_id: "maybe a check", title: "Data Engineer", company: "C", ad_text: "Anställningen kan komma att säkerhetsprövas."}
+          - {ad_id: "work permit is enough", title: "Data Engineer", company: "C", ad_text: "Only candidates with Sweden PR/citizenship or a valid work permit will be considered."}
     expect:
       rows:
         - {ad_id: "1", level: "senior", needs_citizenship: false}
@@ -72,6 +92,10 @@ unit_tests:
         - {ad_id: "3", level: "intern", needs_citizenship: false}
         - {ad_id: "4", level: "unclear", needs_citizenship: false}
         - {ad_id: "blocked", level: "unclear", needs_citizenship: true}
+        - {ad_id: "citizenship in text", level: "unclear", needs_citizenship: true}
+        - {ad_id: "security class", level: "unclear", needs_citizenship: true}
+        - {ad_id: "maybe a check", level: "unclear", needs_citizenship: false}
+        - {ad_id: "work permit is enough", level: "unclear", needs_citizenship: false}
 
   # C6: abroad: only jobs written in English without German, with their level
   - name: test_abroad_jobs
