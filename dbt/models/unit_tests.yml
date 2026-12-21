@@ -46,6 +46,8 @@ unit_tests:
           # The language lists are empty: the text decides
           - {ad_id: "fluent", title: "Data Engineer", ad_text: "We build data platforms with you.\nFluent Swedish and English required."}
           - {ad_id: "tal och skrift", title: "Data Engineer", ad_text: "Du har goda kunskaper i svenska och engelska, i tal och skrift."}
+          - {ad_id: "kommunikativ", title: "Data Engineer", ad_text: "Vi söker dig.\nGod kommunikativ förmåga på svenska och engelska."}
+          - {ad_id: "communicate", title: "Data Engineer", ad_text: "We build data platforms with you.\nYou communicate well in Swedish and English."}
           - {ad_id: "meriterande", title: "Data Engineer", ad_text: "Vi söker dig.\nKunskaper i svenska är meriterande."}
           - {ad_id: "under a plus heading", title: "Data Engineer", ad_text: "Requirements\nPython and SQL with the team.\nNice to have\nSwedish skills or experience with Nordic teams."}
           - {ad_id: "company name", title: "Data Engineer", ad_text: "Svenska kraftnät is looking for you and the team with data skills."}
@@ -60,6 +62,8 @@ unit_tests:
         - {ad_id: "English, Swedish city", swedish: "not_mentioned"}
         - {ad_id: "fluent", swedish: "required"}
         - {ad_id: "tal och skrift", swedish: "required"}
+        - {ad_id: "kommunikativ", swedish: "required"}
+        - {ad_id: "communicate", swedish: "required"}
         - {ad_id: "meriterande", swedish: "preferred"}
         - {ad_id: "under a plus heading", swedish: "preferred"}
         - {ad_id: "company name", swedish: "not_mentioned"}
@@ -96,6 +100,39 @@ unit_tests:
         - {ad_id: "security class", level: "unclear", needs_citizenship: true}
         - {ad_id: "maybe a check", level: "unclear", needs_citizenship: false}
         - {ad_id: "work permit is enough", level: "unclear", needs_citizenship: false}
+
+  # C6b: in Sweden: the level from the experience the text asks for. Fewer than 3 years is junior
+  - name: test_experience
+    model: swe_jobs
+    given:
+      - input: ref('not4u')
+        rows: []
+      - input: ref('jobtech_clean_ads')
+        rows:
+          - {ad_id: "5 years", title: "Data Engineer", ad_text: "Minst 5 års erfarenhet som Data Engineer."}
+          - {ad_id: "years as a word", title: "Data Engineer", ad_text: "At least three years of experience in data engineering."}
+          - {ad_id: "2 years", title: "Data Engineer", ad_text: "Har minst 2 års arbetslivserfarenhet inom Data Engineering."}
+          - {ad_id: "range", title: "Data Engineer", ad_text: "1–2 års erfarenhet av rollen Data Engineer eller liknande"}
+          - {ad_id: "highest counts", title: "Data Engineer", ad_text: "At least 2 years of experience with Spark.\n5+ years of experience as a developer."}
+          - {ad_id: "up to", title: "Data Engineer", ad_text: "For you who recently graduated or have up to five years of experience."}
+          - {ad_id: "company about itself", title: "Data Engineer", ad_text: "Vi har över 20 års erfarenhet i branschen.\nDu gillar SQL."}
+          - {ad_id: "under a plus heading", title: "Data Engineer", ad_text: "Krav\nSQL och Python.\nMeriterande\n3+ years of experience with Spark"}
+          - {ad_id: "proven", title: "Data Engineer", ad_text: "Proven track record as a Data Engineer."}
+          - {ad_id: "senior colleagues", title: "Data Engineer", ad_text: "You get mentorship from senior colleagues and run models in production."}
+          - {ad_id: "title wins", title: "Junior Data Engineer", ad_text: "3+ years of experience with Python."}
+    expect:
+      rows:
+        - {ad_id: "5 years", level: "senior", years_required: 5}
+        - {ad_id: "years as a word", level: "senior", years_required: 3}
+        - {ad_id: "2 years", level: "junior", years_required: 2}
+        - {ad_id: "range", level: "junior", years_required: 1}
+        - {ad_id: "highest counts", level: "senior", years_required: 5}
+        - {ad_id: "up to", level: "junior", years_required: 0}
+        - {ad_id: "company about itself", level: "unclear", years_required: null}
+        - {ad_id: "under a plus heading", level: "unclear", years_required: null}
+        - {ad_id: "proven", level: "senior", years_required: null}
+        - {ad_id: "senior colleagues", level: "unclear", years_required: null}
+        - {ad_id: "title wins", level: "junior", years_required: 3}
 
   # C6: abroad: only jobs written in English without German, with their level
   - name: test_abroad_jobs
