@@ -21,7 +21,7 @@
 {% set years_pattern = '\\b(\\d+|en|ett|två|tre|fyra|fem|sex|sju|åtta|nio|tio|one|two|three|four|five|six|seven|eight|nine|ten)\\s*(\\+|[-–]\\s*\\d+|till \\w+|to \\w+)?\\s*\\+?\\s*(års?|years?|yrs)\\b' %}
 {% set experience_words = 'erfarenhet|experience|arbetat|worked|yrkes|professional' %}
 {% set up_to_words = 'up to|upp till|högst|at most' %}
-{% set senior_phrases = 'proven track record|extensive experience|significant (professional )?experience|several years|flera års|många års|lång erfarenhet|gedigen erfarenhet|senior[- ]level|appropriate to a senior role|senior erfarenhet|experienced,? senior' %}
+{% set senior_phrases = 'proven track record|extensive experience|significant (professional )?experience|several years|flera års|några års|flerårig|många års|lång erfarenhet|gedigen erfarenhet|senior[- ]level|appropriate to a senior role|senior erfarenhet|experienced,? senior' %}
 {% set experience_skip = '\\bvi har\\b|\\bwe have\\b|gruppen har|branschen|grundades|founded|doktorand|phd|postdo|\\bsedan\\b|\\bsince\\b|månad|month|meriterande|\\bplus\\b|advantage|bonus|flexib' %}
 
 with real_chances as(
@@ -127,6 +127,14 @@ experience_in_text as (
     group by ad_id
 ),
 
+-- The ad without the sentences that are only a plus, so user_jobs.sql can see if a skill is really needed
+main_text as (
+    select ad_id, string_agg(sentence, ' ') as main_text
+    from ad_sentences
+    where not under_plus_heading and not regexp_matches(sentence, '{{ plus_words }}', 'i')
+    group by ad_id
+),
+
 -- Ads that surely need citizenship or a security check
 citizenship_in_text as (
     select distinct ad_id
@@ -146,6 +154,7 @@ after_trans as (
         deadline,
         link,
         ad_text,
+        coalesce(main_text, '') as main_text,  -- '' = everything is only a plus
         first_seen,
         -- an employer on the not4u list, or the ad text says so
         in_not4u or citizenship_in_text.ad_id is not null as needs_citizenship,
@@ -178,6 +187,7 @@ after_trans as (
     left join swedish_in_text using (ad_id)
     left join citizenship_in_text using (ad_id)
     left join experience_in_text using (ad_id)
+    left join main_text using (ad_id)
 ),
 
 -- Trace: filter for not fluent swedish && fresh graduate && expected job titles

@@ -18,7 +18,7 @@ def storage(monkeypatch):
     monkeypatch.setattr(fetch_abroad, "save", lambda source, ads: files.update({source: ads}))
     monkeypatch.setattr(fetch_abroad, "days_back", lambda container, folder: 1)  # the last fetch was yesterday
     monkeypatch.setattr(fetch_abroad.time, "sleep", lambda seconds: None)  # don't wait in tests
-    monkeypatch.setattr(fetch_abroad, "all_titles", lambda: ["data engineer"])  # one user, one title
+    monkeypatch.setattr(fetch_abroad, "search_words", lambda: ["data engineer"])  # one user, one title
     return files
 
 
@@ -72,6 +72,6 @@ def test_any_title(monkeypatch, storage):
     jobs = [job("Data Engineer"), job("Data Analyst"), job("Chef")]
     monkeypatch.setattr(requests, "get", lambda *args, **kwargs: Mock(json=lambda: {"jobs": jobs}))
     monkeypatch.setattr(fetch_abroad, "COMPANIES", ["a"])
-    monkeypatch.setattr(fetch_abroad, "all_titles", lambda: ["data analyst", "data engineer"])
+    monkeypatch.setattr(fetch_abroad, "search_words", lambda: ["data analyst", "data engineer"])
     fetch_abroad.fetch_greenhouse()
     assert [ad["title"] for ad in storage["greenhouse"]] == ["Data Engineer", "Data Analyst"]

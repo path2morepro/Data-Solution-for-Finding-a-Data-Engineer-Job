@@ -5,20 +5,20 @@ import requests
 from azure.storage.blob import BlobClient
 
 from settings import AZURE_KEY, RAW_CONTAINER, FORMEDLINGEN_URL
-from tracking import all_titles, days_back
+from tracking import days_back, search_words
 
 MAX_ADS=100
 
 
 def fetch():
-    # Ask the API once per job title, for ads published since the last good fetch, normally yesterday
+    # Ask the API once per job title or skill, for ads published since the last good fetch, normally yesterday
     since = date.today() - timedelta(days=days_back(RAW_CONTAINER))
-    ads = {}  # by id, because one ad can match two titles
-    for title in all_titles():
+    ads = {}  # by id, because one ad can match two words
+    for word in search_words():
         response = requests.get(
             FORMEDLINGEN_URL,
             params={
-                "q": title,
+                "q": word,
                 "published-after": f"{since}T00:00:00",
                 "limit": MAX_ADS,
             },
@@ -28,7 +28,7 @@ def fetch():
         # Trace: Formedlingar will only return 10 ads as default
         total = response.json()["total"]["value"]
         if total > MAX_ADS:
-            raise RuntimeError(f"{total} ads found for '{title}', but only {MAX_ADS} can be fetched")
+            raise RuntimeError(f"{total} ads found for '{word}', but only {MAX_ADS} can be fetched")
         for ad in response.json()["hits"]:
             ads[ad["id"]] = ad
 

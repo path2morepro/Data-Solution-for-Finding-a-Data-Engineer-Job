@@ -70,6 +70,23 @@ unit_tests:
         - {ad_id: "application in Swedish", swedish: "not_mentioned"}
         - {ad_id: "citizenship", swedish: "not_mentioned"}
 
+  # The ad text without what is only a plus. A skill in the rest is really needed.
+  - name: test_main_text
+    model: swe_jobs
+    given:
+      - input: ref('not4u')
+        rows: []
+      - input: ref('jobtech_clean_ads')
+        rows:
+          - {ad_id: "plus heading", title: "Engineer", ad_text: "Requirements\nYou run CFD models.\nNice to have\nAnsys and Abaqus"}
+          - {ad_id: "plus sentence", title: "Engineer", ad_text: "You build pumps. Ansys is a plus. You like water."}
+          - {ad_id: "only a plus", title: "Engineer", ad_text: "Ansys är meriterande."}
+    expect:
+      rows:
+        - {ad_id: "plus heading", main_text: "Requirements You run CFD models."}
+        - {ad_id: "plus sentence", main_text: "You build pumps You like water."}
+        - {ad_id: "only a plus", main_text: ""}
+
   # C6: in Sweden: the level from the title, and the employers that need citizenship
   - name: test_swe_jobs
     model: swe_jobs
@@ -118,6 +135,9 @@ unit_tests:
           - {ad_id: "company about itself", title: "Data Engineer", ad_text: "Vi har över 20 års erfarenhet i branschen.\nDu gillar SQL."}
           - {ad_id: "under a plus heading", title: "Data Engineer", ad_text: "Krav\nSQL och Python.\nMeriterande\n3+ years of experience with Spark"}
           - {ad_id: "proven", title: "Data Engineer", ad_text: "Proven track record as a Data Engineer."}
+          - {ad_id: "några års", title: "Data Engineer", ad_text: "Du har några års erfarenhet som Data Engineer."}
+          - {ad_id: "flerårig", title: "Data Engineer", ad_text: "Du har flerårig erfarenhet av arbete som Data Engineer."}
+          - {ad_id: "a few years are welcome", title: "Data Engineer", ad_text: "We welcome candidates with a few years of experience."}
           - {ad_id: "senior colleagues", title: "Data Engineer", ad_text: "You get mentorship from senior colleagues and run models in production."}
           - {ad_id: "title wins", title: "Junior Data Engineer", ad_text: "3+ years of experience with Python."}
     expect:
@@ -131,6 +151,9 @@ unit_tests:
         - {ad_id: "company about itself", level: "unclear", years_required: null}
         - {ad_id: "under a plus heading", level: "unclear", years_required: null}
         - {ad_id: "proven", level: "senior", years_required: null}
+        - {ad_id: "några års", level: "senior", years_required: null}
+        - {ad_id: "flerårig", level: "senior", years_required: null}
+        - {ad_id: "a few years are welcome", level: "unclear", years_required: null}
         - {ad_id: "senior colleagues", level: "unclear", years_required: null}
         - {ad_id: "title wins", level: "junior", years_required: 3}
 
@@ -214,6 +237,43 @@ unit_tests:
         - {user_id: "sv", ad_id: "needs citizenship"}
         - {user_id: "sv", ad_id: "analyst"}
 
+  # A job matches if the title fits (1), or if a skill is needed (2) or only a plus (3)
+  - name: test_titles_or_skills
+    model: user_jobs
+    given:
+      - input: ref('user')
+        rows:
+          - {user_id: "sim", titles: "[simulation engineer]", skills: "[CFD, FEM, finite element]", levels: "[junior]", swedish: false, countries: "[germany]"}
+          - {user_id: "dev", titles: "[bi-utvecklare, C++ developer]", levels: "[junior]", swedish: false, countries: "[]"}  # no skills
+          - {user_id: "empty", titles: "[]", skills: "['']", levels: "[junior]", swedish: false, countries: "[]"}
+      - input: ref('jobs')
+        rows:
+          - {ad_id: "title and skill", title: "Simulation Engineer", ad_text: "CFD is a plus.", main_text: "", level: "junior", area: "Sweden"}
+          - {ad_id: "skill needed", title: "Hydraulics Engineer", ad_text: "You run (CFD)-models.", main_text: "You run (CFD)-models.", level: "junior", area: "Sweden"}
+          - {ad_id: "skill with two words", title: "Engineer", ad_text: "Use finite-element analysis", main_text: "Use finite-element analysis", level: "junior", area: "Sweden"}
+          - {ad_id: "skill is a plus", title: "Project Engineer", ad_text: "You plan. CFD is a plus.", main_text: "You plan", level: "junior", area: "Sweden"}
+          - {ad_id: "abroad", title: "Thermal Engineer", ad_text: "CFD is a plus.", level: "junior", area: "abroad", countries: "[germany]"}  # no main_text there
+          - {ad_id: "abbreviation", title: "Engineer", ad_text: "Du kan FEM.", main_text: "Du kan FEM.", level: "junior", area: "Sweden"}
+          - {ad_id: "other spelling", title: "Engineer", ad_text: "Vi är fem kollegor.", main_text: "Vi är fem kollegor.", level: "junior", area: "Sweden"}  # fem = five
+          - {ad_id: "both spellings", title: "Engineer", ad_text: "Vi är fem. FEM is a plus.", main_text: "Vi är fem", level: "junior", area: "Sweden"}
+          - {ad_id: "part of a word", title: "Engineer", ad_text: "You know CFDx.", main_text: "You know CFDx.", level: "junior", area: "Sweden"}
+          - {ad_id: "skill, but senior", title: "Engineer", ad_text: "CFD", main_text: "CFD", level: "senior", area: "Sweden"}
+          - {ad_id: "skill, but Swedish", title: "Engineer", ad_text: "CFD", main_text: "CFD", level: "junior", swedish: "required", area: "Sweden"}
+          - {ad_id: "hyphen", title: "BI-utvecklare till Lund", level: "junior", area: "Sweden"}
+          - {ad_id: "c++", title: "C++-Developer", level: "junior", area: "Sweden"}
+          - {ad_id: "c#", title: "C# Developer", level: "junior", area: "Sweden"}
+    expect:
+      rows:
+        - {user_id: "sim", ad_id: "title and skill", match_rank: 1}
+        - {user_id: "sim", ad_id: "skill needed", match_rank: 2}
+        - {user_id: "sim", ad_id: "skill with two words", match_rank: 2}
+        - {user_id: "sim", ad_id: "abbreviation", match_rank: 2}
+        - {user_id: "sim", ad_id: "skill is a plus", match_rank: 3}
+        - {user_id: "sim", ad_id: "both spellings", match_rank: 3}
+        - {user_id: "sim", ad_id: "abroad", match_rank: 2}
+        - {user_id: "dev", ad_id: "hyphen", match_rank: 1}
+        - {user_id: "dev", ad_id: "c++", match_rank: 1}
+
   # C12: remote if the source says so, or the location or title says "remote"
   - name: test_remote
     model: jobs
@@ -265,6 +325,28 @@ unit_tests:
         - {user_id: "a", ad_id: "abroad fresh", place: 5}
         - {user_id: "b", ad_id: "swe senior", place: 1}
         - {user_id: "b", ad_id: "swe", place: 2}
+
+  # C7: the best match first, also before the level. But a job in Sweden always beats a job abroad
+  - name: test_match_order
+    model: matches
+    overrides:
+      macros: {today: "date '2026-12-20'"}
+      vars: {days_back: 1}
+    given:
+      - input: ref('sent_jobs')
+        rows: []
+      - input: ref('user_jobs')
+        rows:
+          - {user_id: "a", user_levels: "[junior]", ad_id: "plus", match_rank: 3, area: "Sweden", first_seen: "2026-12-20", level: "junior"}
+          - {user_id: "a", user_levels: "[junior]", ad_id: "needed", match_rank: 2, area: "Sweden", first_seen: "2026-12-20", level: "junior"}
+          - {user_id: "a", user_levels: "[junior]", ad_id: "title", match_rank: 1, area: "Sweden", first_seen: "2026-12-20", level: "unclear"}
+          - {user_id: "a", user_levels: "[junior]", ad_id: "title abroad", match_rank: 1, area: "abroad", first_seen: "2026-12-20", level: "junior"}
+    expect:
+      rows:
+        - {user_id: "a", ad_id: "title", place: 1}
+        - {user_id: "a", ad_id: "needed", place: 2}
+        - {user_id: "a", ad_id: "plus", place: 3}
+        - {user_id: "a", ad_id: "title abroad", place: 4}
 
   # C7: never send a job to the same user again, a closed job, or a job from before the last email
   - name: test_what_to_send

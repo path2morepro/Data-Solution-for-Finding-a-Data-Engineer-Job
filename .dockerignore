@@ -7,3 +7,5 @@ dbt/logs/
 .git/
 .pytest_cache/
 **/__pycache__/
+# The image doesn't need the analysis report
+analysis/

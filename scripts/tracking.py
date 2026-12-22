@@ -34,10 +34,11 @@ def load_users():
     return [json.loads(container.download_blob(name).readall()) for name in names]
 
 
-# The job titles of all users together, each only once. Fetch asks for all of them.
-def all_titles():
-    titles = {title.strip().lower() for user in load_users() for title in user["job_titles"]}
-    return sorted(titles) or [SEARCH_TEXT]  # no users yet: search as before
+# The job titles and skills of all users together, each only once. Fetch searches for each of them.
+def search_words():
+    words = {word.strip().lower() for user in load_users()
+             for word in user["job_titles"] + (user.get("skills") or [])}  # skills are optional
+    return sorted(words - {""}) or [SEARCH_TEXT]  # no users yet: search as before
 
 
 # Sources without a file from today

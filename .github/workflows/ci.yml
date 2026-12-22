@@ -4,11 +4,13 @@ name: Unit Tests with Fake Keys
 on:
   push:
     branches: [main]
+    paths-ignore: ["analysis/**"]  # the report needs no tests, and so no deploy
   # Trace: I guess this is the trigger
   # Trace: but it should only for push right?
   # Trace: yes but it's fine since it will run on the github machine and also read only
   pull_request:
     branches: [main]
+    paths-ignore: ["analysis/**"]
 
 # GitHub may only read my code
 permissions:

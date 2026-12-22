@@ -89,7 +89,7 @@ Then run the pipeline. The first run also installs everything.
 
     uv run scripts/run.py
 
-The summary is printed in the terminal. To send it by email, also add `EMAIL` (your Gmail address) and `GMAIL_APP_PASSWORD` (a Gmail app password) to `.env`. Each user's profile is a JSON file in `tracking/users/`.
+The summary is printed in the terminal. To send it by email, also add `EMAIL` (your Gmail address) and `GMAIL_APP_PASSWORD` (a Gmail app password) to `.env`. Each user's profile is a JSON file in `tracking/users/`. A job matches if its title fits one of the `job_titles`, or if the ad mentions one of the `skills`. Skills are optional, should be rare words like "Ansys", and are matched exactly as they are written.
 
 To run it every day on GitHub, add the same three values as repository secrets. The schedule is in `.github/workflows/daily.yml`.
 

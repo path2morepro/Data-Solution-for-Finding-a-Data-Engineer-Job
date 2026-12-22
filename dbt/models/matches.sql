@@ -40,6 +40,7 @@ ranked as (
             partition by user_id
             order by
                 area = 'Sweden' desc,  -- Swedish jobs first
+                match_rank,            -- the title fits, then a skill is needed, then a skill is a plus
                 coalesce(list_position(user_levels, level), 99),  -- the order of levels in the profile, unclear last
                 published_at desc      -- then the freshest
         ) as place

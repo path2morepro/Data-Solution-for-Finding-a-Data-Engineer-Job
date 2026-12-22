@@ -7,7 +7,7 @@ select user_id, 'user_id twice' as problem from users group by user_id having co
 union all
 select user_id, 'no email' from users where email is null
 union all
-select user_id, 'no job title' from users where coalesce(len(titles), 0) = 0
+select user_id, 'no job title or skill' from users where coalesce(len(titles), 0) + coalesce(len(skills), 0) = 0
 union all
 select user_id, 'intern and senior together' from users where list_contains(levels, 'intern') and list_contains(levels, 'senior')
 union all

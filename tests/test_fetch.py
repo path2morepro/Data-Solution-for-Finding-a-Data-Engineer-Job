@@ -42,7 +42,7 @@ def storage(monkeypatch):
     # Trace: name probably means file_name in fetch() (today's date)
     monkeypatch.setattr(fetch, "BlobClient", FakeBlobClient)  # fetch.py now uses the fake one
     monkeypatch.setattr(fetch, "days_back", lambda container: 1)  # the last fetch was yesterday
-    monkeypatch.setattr(fetch, "all_titles", lambda: ["data engineer"])  # one user, one title
+    monkeypatch.setattr(fetch, "search_words", lambda: ["data engineer"])  # one user, one title
 
     # Trace: this return will be used to assign storage variable
     return files
@@ -107,7 +107,7 @@ def test_two_titles(monkeypatch, storage):
     }
     get = Mock(side_effect=lambda url, params, timeout: answers[params["q"]])
     monkeypatch.setattr(requests, "get", get)
-    monkeypatch.setattr(fetch, "all_titles", lambda: ["data analyst", "data engineer"])
+    monkeypatch.setattr(fetch, "search_words", lambda: ["data analyst", "data engineer"])
     fetch.fetch()
     assert sorted(ad["id"] for ad in saved_ads(storage)) == ["1", "2", "3"]
     assert get.call_args.kwargs["params"]["limit"] == 100  # the API gives only 10 without it
