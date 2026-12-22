@@ -72,7 +72,7 @@ def send_email(to, text, subject="New jobs"):
 
 
 def notify():
-    # One email per user, and a report to me if something went wrong. Without a Gmail key, just print.
+    # One email per user with new jobs, and a report to me if something went wrong. Without a Gmail key, just print.
     users, jobs, bad_rows = read_tables()
     failed_sources, warnings = failed_today(), test_warnings()
     problems = write_problems(bad_rows, failed_sources, warnings)
@@ -87,9 +87,12 @@ def notify():
             print(f"Already sent to {user_id} today")  # so a retry never sends twice
         else:
             try:
-                send_email(email, text)
-                save_sent(user_id, their_jobs)  # only after the email is sent: if it fails, the jobs come again
-                print(f"Email sent to {user_id}")
+                if their_jobs:
+                    send_email(email, text)
+                # Only after the email is sent: if it fails, the jobs come again.
+                # Without jobs the file is empty, but it still says that today is done
+                save_sent(user_id, their_jobs)
+                print(f"Email sent to {user_id}" if their_jobs else f"No jobs for {user_id}, no email")
             except Exception as error:  # one broken address doesn't stop the others
                 print(f"Email to {user_id} failed: {type(error).__name__}")  # no address: GitHub logs are public
                 failed.append(user_id)

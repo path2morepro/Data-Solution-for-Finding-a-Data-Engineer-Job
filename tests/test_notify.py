@@ -40,7 +40,7 @@ def test_one_job():
     assert "Published 19 Dec | Apply by 31 Jan" in summary
 
 
-# C8: no jobs -> still a summary
+# C8: no jobs -> still a summary, for the terminal
 def test_no_jobs():
     assert "No jobs today" in notify.write_summary([])
 
@@ -106,6 +106,15 @@ def test_one_email_per_user(gmail, save_sent):
     assert "Could not fetch" not in sent["friend@example.com"] + sent["my.old.inbox@example.com"]
     save_sent.assert_any_call("friend", [job("Friend's job", user_id="friend")])
     save_sent.assert_any_call("me", [job("My job", user_id="me")])
+
+
+# C9: no jobs for one user -> no email to them, but the day is saved as done, so the backup doesn't run again
+def test_no_jobs_no_email(gmail, save_sent, monkeypatch):
+    users = [("friend", "friend@example.com"), ("me", "my.old.inbox@example.com")]
+    monkeypatch.setattr(notify, "read_tables", lambda: (users, [job("My job", user_id="me")], 0))
+    notify.notify()
+    assert list(emails(gmail)) == ["my.old.inbox@example.com", "me@example.com"]  # my jobs, then the report
+    save_sent.assert_any_call("friend", [])
 
 
 # C9: a problem -> a report in its own email to my Gmail
